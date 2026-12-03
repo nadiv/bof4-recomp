@@ -8,6 +8,8 @@
 !/.recomp.json
 !/setup.sh
 !/setup.bat
+!/setup-darwin.sh
+!/AGENTS.md
 !/docs/
 !/tools/
 !/tests/
@@ -21,6 +23,7 @@
 /port/*
 !/port/build.sh
 !/port/build.bat
+!/port/build-darwin.sh
 !/port/src/
 /port/src/rec/
 /tools/bof4tools

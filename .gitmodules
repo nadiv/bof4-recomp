@@ -1,3 +1,4 @@
 [submodule "ps-recomp"]
 	path = ps-recomp
-	url = https://github.com/plaught-armor/ps-recomp.git
+	url = https://github.com/nadiv/ps-recomp.git
+	branch = macos-port
