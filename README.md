@@ -71,9 +71,11 @@ which leaves out `-microarch` so the binary targets this Mac's CPU family; set
 Vulkan is untested on macOS: there is no MoltenVK driver here, so the port
 draws in software. `BOF4_GPU=sw` picks the software rasterizer explicitly.
 
-On Windows the port does not load rooms ahead in the background: Linux does
-that in a `fork()` copy of the game, which Windows lacks. Rooms load when the
-party walks in, as on the PS1.
+Only Linux loads rooms ahead in the background, in a `fork()` copy of the game.
+Windows has no `fork()`, and on macOS the forked copy inherits SDL's audio
+device and feeds the same hardware stream from two processes, which is audible
+as stuttering; neither does it. On both, rooms load when the party walks in, as
+on the PS1.
 
 The hi-res picture is drawn with Vulkan by default. The environment variable
 `BOF4_GPU` picks the renderer: `vk` (Vulkan) or `sw` (the CPU rasterizer,
