@@ -29,11 +29,24 @@ if [ -n "${BOF4_ARCH:-}" ]; then
 	arch="-microarch:$BOF4_ARCH"
 fi
 
-# The port dlopens libSDL2 by this name; Homebrew's prefix differs per arch.
-# Copying the dylib next to the binary lets a build travel to another Mac.
-sdl_dir="${SDL2_DIR:-$(brew --prefix sdl2 2>/dev/null)/lib}"
-if [ ! -f "$sdl_dir/libSDL2-2.0.0.dylib" ]; then
-	echo "build-darwin.sh: no libSDL2-2.0.0.dylib in $sdl_dir (brew install sdl2, or set SDL2_DIR)" >&2
+# SDL2 comes from Homebrew: `sdl2` on its own, or `sdl2-compat` (which is SDL3
+# in front of SDL2 and installs the same libSDL2-2.0.0.dylib). Take whichever
+# the machine has, and SDL2_DIR or SDL2_DYLIB to point at one by hand.
+sdl_dylib="${SDL2_DYLIB:-}"
+if [ -z "$sdl_dylib" ]; then
+	for prefix in "${SDL2_DIR:-}" /opt/homebrew/opt/sdl2 /opt/homebrew/opt/sdl2-compat \
+		/usr/local/opt/sdl2 /usr/local/opt/sdl2-compat; do
+		[ -n "$prefix" ] || continue
+		for candidate in "$prefix/lib/libSDL2-2.0.0.dylib" "$prefix/libSDL2-2.0.0.dylib"; do
+			if [ -f "$candidate" ]; then
+				sdl_dylib=$candidate
+				break 2
+			fi
+		done
+	done
+fi
+if [ -z "$sdl_dylib" ]; then
+	echo "build-darwin.sh: no libSDL2-2.0.0.dylib found (brew install sdl2, or set SDL2_DIR)" >&2
 	exit 1
 fi
 
