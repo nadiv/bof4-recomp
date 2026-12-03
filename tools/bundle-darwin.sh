@@ -62,6 +62,19 @@ printf '%s\n' "$tracks" | while IFS= read -r t; do
 done
 cp -R "$disc" "$contents/Resources/data/disc"
 
+# The app's icon, when the checkout has one (assets/bof4.icns, made from
+# assets/bof4-icon.png with iconutil).
+if [ -f assets/bof4.icns ]; then
+	cp assets/bof4.icns "$contents/Resources/AppIcon.icns"
+fi
+
+# The settings a first run starts from. Written into the bundle; the launcher
+# copies it into Application Support the first time, and the game's own
+# options screen edits it there.
+if [ -f assets/bof4.ini ]; then
+	cp assets/bof4.ini "$contents/Resources/data/bof4.ini"
+fi
+
 # --- the libraries the binary needs, inside the bundle -----------------------
 # The binary links SDL and opens the Vulkan loader by path, so both have to
 # travel with it: Homebrew's /opt/homebrew tree is not on a player's machine.
@@ -146,7 +159,19 @@ cat > "$contents/MacOS/launch" <<'LAUNCH'
 here=$(cd "$(dirname "$0")" && pwd)
 data="$here/../Resources/data"
 frameworks="$here/../Frameworks"
-cd "$data" || exit 1
+# Saves and settings live in ~/Library/Application Support, not inside the
+# bundle: a .app moved to /Applications is often read-only, its signature
+# breaks if anything inside it changes, and a save should survive the app
+# being replaced by a newer build. The port reads and writes these files in
+# its working directory, so that is where it runs.
+support="$HOME/Library/Application Support/Breath of Fire IV"
+mkdir -p "$support" 2>/dev/null
+cd "$support" 2>/dev/null || cd "$data" || exit 1
+# The disc data stays in the bundle and is handed over by absolute path.
+# A first run copies the settings the bundle ships, if it ships any.
+if [ ! -f bof4.ini ] && [ -f "$data/bof4.ini" ]; then
+	cp "$data/bof4.ini" bof4.ini 2>/dev/null
+fi
 # A bundled copy of the ICD manifest, so the loader finds MoltenVK inside the
 # bundle even on a machine with no Vulkan installed.
 icd="$here/../Resources/vulkan/icd.d/MoltenVK_icd.json"
@@ -192,6 +217,8 @@ cat > "$contents/Info.plist" <<PLIST
 	<string>launch</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.3.0</string>
 	<key>CFBundleVersion</key>

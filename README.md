@@ -77,6 +77,30 @@ device and feeds the same hardware stream from two processes, which is audible
 as stuttering; neither does it. On both, rooms load when the party walks in, as
 on the PS1.
 
+### The macOS app
+
+`sh tools/bundle-darwin.sh` builds `build/Breath of Fire IV.app` after setup:
+one package with the port binary, the extracted disc and cue, SDL, and the
+Vulkan loader and MoltenVK inside `Contents`. Drag it to Applications and
+double-click it; nothing beside the `.app` is needed.
+
+- **Vulkan on macOS** needs MoltenVK (`brew install molten-vk vulkan-loader`),
+  which the bundle carries so the app works on a machine without it. The
+  shaders' only 64-bit floating point was a floor division in `hi_draw.glsl`,
+  now exact integer arithmetic, so MoltenVK's lack of `shaderFloat64` no
+  longer rules it out; the loader is asked for the portability enumeration the
+  macOS driver needs to be seen at all. Verified pixel-identical to the
+  software renderer on an Apple M4.
+- **Settings and saves** are in
+  `~/Library/Application Support/Breath of Fire IV` (`bof4.ini`,
+  `bof4_slot1.mcd`, `bof4_slot2.mcd`, `mods/`), not inside the bundle: a
+  `.app` under /Applications is often read-only, and a save should survive
+  replacing the app with a newer build. The port's log is
+  `~/Library/Logs/bof4.log`.
+- **Build the disc data from your own disc** (`tools/bof4tools setup`): the
+  bundle carries it, so do not share the `.app`.
+- `BOF4_APP_NAME` names the app, `BOF4_BUNDLE_ID` its bundle identifier.
+
 The hi-res picture is drawn with Vulkan by default. The environment variable
 `BOF4_GPU` picks the renderer: `vk` (Vulkan) or `sw` (the CPU rasterizer,
 also `[window] hardware = false` in bof4.ini). With no Vulkan device that
