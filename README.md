@@ -20,9 +20,10 @@ Requirements:
 - Linux (x86-64, tested) or macOS (arm64 and amd64, built and run here; see
   Building on macOS below). The Windows scripts (`setup.bat`,
   `port\build.bat`) are untested.
-- [Odin](https://odin-lang.org/) `dev-2026-10`. Newer releases break the build:
-  `dev-2026-12` removes `compress.Context_Memory_Input`, which `recomp` and
-  `ps2` use.
+- [Odin](https://odin-lang.org/) `dev-2026-12` or newer. The port builds on the
+  current release; it was pinned to `dev-2026-10` while `dev-2026-12` removed
+  `compress.Context_Memory_Input` and `ini.load_map_from_path`'s third return,
+  both of which are now migrated.
 - SDL2 on Linux and macOS (Windows uses the `SDL2.dll` that ships with Odin)
 - about 10 GB of free RAM to build
 - for drawing on the GPU: a Vulkan 1.3 driver with dynamic rendering local
@@ -61,8 +62,8 @@ own; `port/build.sh debug` (`port\build.bat debug`) adds debug info.
 
 ### Building on macOS
 
-Install Odin `dev-2026-10` (see Requirements; Homebrew's `odin` is a newer
-release and does not build this port) and SDL2 (`brew install sdl2`), then put
+Install Odin `dev-2026-12` or newer (see Requirements; Homebrew's `odin` builds
+this port) and SDL2 (`brew install sdl2`), then put
 the disc images in the repository root as on Linux and run `sh setup-darwin.sh`.
 It runs the same steps as `setup.sh` and builds with `port/build-darwin.sh`,
 which leaves out `-microarch` so the binary targets this Mac's CPU family; set
