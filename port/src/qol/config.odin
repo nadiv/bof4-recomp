@@ -13,6 +13,9 @@
 //   detail = 2             ; draw the scene at 1, 2 or 4 times the PS1's
 //                          ; resolution
 //   pause_unfocused = true ; pause while another window has focus
+//   widescreen = false     ; show the field wider than the console's (16:9),
+//                          ; from the columns the game draws beside the
+//                          ; display area; menus and text boxes stay 4:3
 //   smooth_motion = false  ; draw an in-between picture for each repeated
 //                          ; frame (30 fps logic shown at 60): field maps
 //                          ; and battles redraw the scene, other screens
@@ -276,7 +279,7 @@ Config :: struct {
 }
 
 config := Config {
-	window                 = {pause_unfocused = true, detail = .X2},
+	window                 = {pause_unfocused = true, widescreen = false, detail = .X2},
 	window_hardware        = true,
 	audio_latency_ms       = 50,
 	disc_instant_loading   = true,
@@ -602,6 +605,8 @@ apply_window_setting :: proc(key, value: string) -> bool {
 		return parse_bool(value, &w.fullscreen)
 	case "pause_unfocused":
 		return parse_bool(value, &w.pause_unfocused)
+	case "widescreen":
+		return parse_bool(value, &w.widescreen)
 	case "scale":
 		switch value {
 		case "fit":
