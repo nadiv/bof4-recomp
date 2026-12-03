@@ -17,12 +17,13 @@ machine by `setup.sh` (`setup.bat` on Windows).
 
 Requirements:
 
-- Linux, x86-64. Only Linux is tested: the Windows scripts (`setup.bat`,
-  `port\build.bat`) are untested, and macOS is untested and has no scripts
-- [Odin](https://odin-lang.org/) (developed with `dev-2026-10`); on Windows
-  Odin also needs the MSVC build tools and Windows SDK (see Odin's install
-  guide)
-- on Linux SDL2 (Windows uses the `SDL2.dll` that ships with Odin)
+- Linux (x86-64, tested) or macOS (arm64 and amd64, built and run here; see
+  Building on macOS below). The Windows scripts (`setup.bat`,
+  `port\build.bat`) are untested.
+- [Odin](https://odin-lang.org/) `dev-2026-10`. Newer releases break the build:
+  `dev-2026-12` removes `compress.Context_Memory_Input`, which `recomp` and
+  `ps2` use.
+- SDL2 on Linux and macOS (Windows uses the `SDL2.dll` that ships with Odin)
 - about 10 GB of free RAM to build
 - for drawing on the GPU: a Vulkan 1.3 driver with dynamic rendering local
   read and 64-bit shader integers and floats (without one the port draws in
@@ -57,6 +58,18 @@ The build targets the build machine's CPU (`-microarch:native`). To build a
 binary for other machines, set `BOF4_ARCH=x86-64-v3` before running setup.
 After the first setup, `port/build.sh` (`port\build.bat`) rebuilds on its
 own; `port/build.sh debug` (`port\build.bat debug`) adds debug info.
+
+### Building on macOS
+
+Install Odin `dev-2026-10` (see Requirements; Homebrew's `odin` is a newer
+release and does not build this port) and SDL2 (`brew install sdl2`), then put
+the disc images in the repository root as on Linux and run `sh setup-darwin.sh`.
+It runs the same steps as `setup.sh` and builds with `port/build-darwin.sh`,
+which leaves out `-microarch` so the binary targets this Mac's CPU family; set
+`BOF4_ARCH=apple-m1` (or `apple-m4`, `x86-64-v3`) to pick one.
+
+Vulkan is untested on macOS: there is no MoltenVK driver here, so the port
+draws in software. `BOF4_GPU=sw` picks the software rasterizer explicitly.
 
 On Windows the port does not load rooms ahead in the background: Linux does
 that in a `fork()` copy of the game, which Windows lacks. Rooms load when the
