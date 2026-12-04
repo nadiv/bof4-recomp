@@ -97,6 +97,10 @@ fi
 
 echo "== building the APK"
 cd "$android"
+# Gradle's incremental assembly appends a changed jniLib instead of rewriting
+# it, leaving the previous copy as a hole of zeros: a 40 MB APK became 79 MB.
+# Removing the output first makes every build the size it should be.
+rm -rf app/build/outputs/apk
 "$gradle" --no-daemon assembleDebug
 echo
 echo "APK: $android/app/build/outputs/apk/debug/app-debug.apk"
