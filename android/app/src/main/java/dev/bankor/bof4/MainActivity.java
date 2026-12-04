@@ -1,38 +1,52 @@
 // Breath of Fire IV's Android activity.
 //
-// NativeActivity hosts the port: the shared library built by
-// `port/build-android.sh` is the activity's implementation, SDL2's Android
-// driver supplies the window, input and audio, and the game itself is
-// unchanged.
+// SDL owns the process: its SDLActivity sets up the JNI environment, the
+// activity and the surface, loads libSDL2.so and then libbof4.so, and calls
+// libbof4.so's SDL_main. That is the only place SDL's Android video driver
+// gets what it needs, so this class overrides just two things: which library
+// holds the entry point, and where the player's disc lives.
 //
 // The disc is not in the APK. A 1.2 GB image would make the APK impossible to
-// ship; instead the player copies the two .bin tracks and the .cue into the
-// app's external files directory. The native side takes that path from the
-// activity itself (ANativeActivity.externalDataPath), so nothing is passed
-// through an Intent.
+// ship; instead the player copies the two .bin tracks, the .cue and the
+// extracted tree into the app's external files directory.
 package dev.bankor.bof4;
 
-import android.app.NativeActivity;
+import org.libsdl.app.SDLActivity;
+
 import android.os.Bundle;
 import android.widget.Toast;
 
 import java.io.File;
 
-public class MainActivity extends NativeActivity {
+public class MainActivity extends SDLActivity {
+	// SDL loads "libmain.so" by default. The port's library is libbof4.so.
+	@Override
+	protected String getMainSharedObject() {
+		return getApplicationInfo().nativeLibraryDir + "/libbof4.so";
+	}
+
+	// SDL2 first, then the game: the game's library links against SDL2.
+	@Override
+	protected String[] getLibraries() {
+		return new String[] {"SDL2", "bof4"};
+	}
+
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 
-		// The same directory the native side reads: getExternalFilesDir(null).
-		File dir = new File(getExternalFilesDir(null), "disc");
+		// SDL_AndroidGetExternalStoragePath(), which the native side uses, is
+		// getExternalFilesDir(null). The extracted disc goes in "disc" there.
+		File root = getExternalFilesDir(null);
+		File dir = new File(root, "disc");
 		if (!dir.isDirectory() && !dir.mkdirs()) {
 			Toast.makeText(this, "cannot make " + dir, Toast.LENGTH_LONG).show();
 			return;
 		}
-		if (!new File(dir, "Breath of Fire IV.cue").isFile()) {
+		if (!new File(dir, "SLUS_013.24").isFile()) {
 			Toast.makeText(
 				this,
-				"Copy Breath of Fire IV.cue and its two .bin tracks to " + dir.getAbsolutePath(),
+				"Copy the disc into " + root.getAbsolutePath(),
 				Toast.LENGTH_LONG
 			).show();
 		}

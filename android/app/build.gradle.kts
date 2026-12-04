@@ -27,6 +27,13 @@ android {
 		}
 	}
 
+	// SDL's Android host lives in its source tree, outside the app module.
+	// Compile it as Java sources instead of forking/modifying its framework.
+	sourceSets["main"].java.srcDirs(
+		"app/src/main/java",
+		"../third_party/SDL2-2.30.9/android-project/app/src/main/java",
+	)
+
 	// The native library and SDL2's are put in jniLibs by
 	// port/build-android.sh, which builds both. Nothing is compiled here.
 	sourceSets["main"].jniLibs.srcDirs("app/src/main/jniLibs")

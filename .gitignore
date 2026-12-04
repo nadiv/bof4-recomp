@@ -52,3 +52,8 @@ __pycache__/
 # directory. Keep both the cue and the names it asks for.
 /Breath of Fire IV*.bin
 /Breath of Fire IV*.cue
+
+# SDL's Java host is copied in by port/build-android.sh, like its sources.
+
+# SDL's Java host is copied in by port/build-android.sh, like its sources.
+/android/app/src/main/java/org/

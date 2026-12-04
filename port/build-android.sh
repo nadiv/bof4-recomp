@@ -58,12 +58,27 @@ if [ ! -f "$sdl_build/libSDL2.so" ]; then
 		>>"$sdl_build.log" 2>&1 || { cat "$sdl_build.log" >&2; exit 1; }
 fi
 
-# The port itself, as a shared object.
+# SDL's Java host (SDLActivity) is what sets up the JNI environment, the
+# activity and the surface before the game's library is loaded; SDL's Android
+# video driver cannot start without it. It is copied into the app rather than
+# vendored, so the repository holds no third-party source of its own.
+mkdir -p "$android/app/src/main/java/org/libsdl/app"
+cp "$sdl_src/android-project/app/src/main/java/org/libsdl/app/"*.java \
+	"$android/app/src/main/java/org/libsdl/app/"
+
+# The port itself, as a shared object. -no-entry-point because on Android
+# there is no `main`: SDL's Java host loads this library and calls SDL_main.
+#
+# -o:speed matters more here than anywhere else: Odin's default build has
+# almost no optimization, and a recompiled game that runs the clip, the SPU
+# mixer and the software rasterizer on a phone's cores is unusable without
+# it (135% CPU at detail 1 against 12% optimized).
 lib="$android/app/src/main/jniLibs/arm64-v8a"
 mkdir -p "$lib"
 echo "== building the port for android-arm64"
 odin build "$here/src" -out:"$lib/libbof4.so" -build-mode:shared \
-	-target:linux_arm64 -subtarget:android \
+	-target:linux_arm64 -subtarget:android -no-entry-point \
+	-o:"${BOF4_OPT:-speed}" \
 	-collection:ps="${PS_RECOMP:-$root/ps-recomp}" \
 	-define:ENV_PREFIX=BOF4_ \
 	-extra-linker-flags:"-L$sdl_build"
