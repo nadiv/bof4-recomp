@@ -29,3 +29,10 @@
 /tools/bof4tools
 /tools/bof4tools.exe
 __pycache__/
+
+# The disc image and its cue. The cue names its tracks as
+# "Breath of Fire IV (USA) (Track N).bin", so a checkout needs symlinks with
+# exactly those names beside the cue; disc.c: reads them relative to the cue's
+# directory. Keep both the cue and the names it asks for.
+/Breath of Fire IV*.bin
+/Breath of Fire IV*.cue
