@@ -1,0 +1,102 @@
+#!/bin/sh
+# Build the Android app: the port's native library, SDL2 for Android, and the
+# APK that packages them.
+#
+#   sh port/build-android.sh          # the APK
+#   sh port/build-android.sh native   # just the native library
+#
+# The port is arm64 only: the recompiler's ARM64 backend targets it, and the
+# SDL2 build is made for arm64-v8a.
+#
+# Needs: the Android SDK (ANDROID_HOME, or ~/Library/Android/sdk), the NDK in
+# it, and cmake. Odin's Android target is -target:linux_arm64
+# -subtarget:android, and it only links shared objects, so the port is a .so
+# loaded by a NativeActivity rather than an executable.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/.." && pwd)
+android="$root/android"
+
+sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}
+ndk=${ODIN_ANDROID_NDK:-$(ls -d "$sdk"/ndk/* 2>/dev/null | sort -V | tail -1)}
+if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+	echo "no NDK in $sdk/ndk; install one with the SDK manager" >&2
+	exit 1
+fi
+export ODIN_ANDROID_NDK="$ndk"
+
+cmake_bin=${CMAKE:-$sdk/cmake/3.22.1/bin/cmake}
+if [ ! -x "$cmake_bin" ]; then
+	cmake_bin=$(command -v cmake || true)
+fi
+if [ -z "$cmake_bin" ]; then
+	echo "cmake not found; install it or set CMAKE" >&2
+	exit 1
+fi
+
+# SDL2, built for Android. The sources are fetched once into the tree's
+# third_party/ (not tracked); the build lands in build-android/.
+sdl_src="$root/third_party/SDL2-2.30.9"
+sdl_build="$sdl_src/build-android-arm64"
+if [ ! -d "$sdl_src" ]; then
+	mkdir -p "$root/third_party"
+	curl -sL "https://github.com/libsdl-org/SDL/releases/download/release-2.30.9/SDL2-2.30.9.tar.gz" \
+		-o "$root/third_party/sdl2.tar.gz"
+	tar xzf "$root/third_party/sdl2.tar.gz" -C "$root/third_party"
+	rm -f "$root/third_party/sdl2.tar.gz"
+fi
+if [ ! -f "$sdl_build/libSDL2.so" ]; then
+	echo "== building SDL2 for android-arm64"
+	"$cmake_bin" -S "$sdl_src" -B "$sdl_build" \
+		-DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+		-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF \
+		>"$sdl_build.log" 2>&1 || { cat "$sdl_build.log" >&2; exit 1; }
+	"$cmake_bin" --build "$sdl_build" -j"$(sysctl -n hw.ncpu)" \
+		>>"$sdl_build.log" 2>&1 || { cat "$sdl_build.log" >&2; exit 1; }
+fi
+
+# The port itself, as a shared object.
+lib="$android/app/src/main/jniLibs/arm64-v8a"
+mkdir -p "$lib"
+echo "== building the port for android-arm64"
+odin build "$here/src" -out:"$lib/libbof4.so" -build-mode:shared \
+	-target:linux_arm64 -subtarget:android \
+	-collection:ps="${PS_RECOMP:-$root/ps-recomp}" \
+	-define:ENV_PREFIX=BOF4_ \
+	-extra-linker-flags:"-L$sdl_build"
+
+cp "$sdl_build/libSDL2.so" "$lib/libSDL2.so"
+echo "== native library:"
+ls -la "$lib"
+
+if [ "${1:-}" = "native" ]; then
+	exit 0
+fi
+
+# The APK. Gradle comes from the wrapper cache if it is there; otherwise the
+# one in the SDK's cmdline-tools or on PATH.
+gradle=""
+for c in "$HOME/.gradle/wrapper/dists"/gradle-*/*/gradle-*/bin/gradle \
+	"$HOME/.gradle/wrapper/dists"/gradle-*/*/gradle-*/bin/gradle \
+	/app/*/Contents/*/gradle/bin/gradle; do
+	if [ -x "$c" ]; then
+		gradle="$c"
+		break
+	fi
+done
+if [ -z "$gradle" ]; then
+	gradle=$(command -v gradle || true)
+fi
+if [ -z "$gradle" ]; then
+	echo "no gradle found; install it or run this with 'native'" >&2
+	exit 1
+fi
+
+echo "== building the APK"
+cd "$android"
+"$gradle" --no-daemon assembleDebug
+echo
+echo "APK: $android/app/build/outputs/apk/debug/app-debug.apk"

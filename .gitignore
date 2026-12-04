@@ -24,11 +24,27 @@
 !/port/build.sh
 !/port/build.bat
 !/port/build-darwin.sh
+!/port/build-android.sh
 !/port/src/
 /port/src/rec/
 /tools/bof4tools
 /tools/bof4tools.exe
 __pycache__/
+
+# The Android project is source: the activity, the manifest and the Gradle
+# files. Its output is not: the native libraries are built by
+# port/build-android.sh into jniLibs, and Gradle writes build/.
+!/.gitignore
+!/android/
+/android/*/build/
+/android/build/
+/android/.gradle/
+/android/local.properties
+/android/app/src/main/jniLibs/
+/android/app/build/
+
+# SDL2's sources, fetched by port/build-android.sh for the Android build.
+/third_party/
 
 # The disc image and its cue. The cue names its tracks as
 # "Breath of Fire IV (USA) (Track N).bin", so a checkout needs symlinks with
