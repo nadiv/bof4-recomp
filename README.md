@@ -113,6 +113,48 @@ missing means defaults). Most can also be changed in game, from the
 camp menu's Setting > Extras page. Memory cards are
 `port/bof4_slot1.mcd` and `port/bof4_slot2.mcd`.
 
+### The Android app
+
+`sh port/build-android.sh` builds the APK at
+`android/app/build/outputs/apk/debug/app-debug.apk`: the same recompiled
+game, as a NativeActivity hosting `libbof4.so`, with SDL2's Android driver
+for the window, input and audio.
+
+```sh
+sh port/build-android.sh          # the APK
+sh port/build-android.sh native   # only the native library
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The disc is not in the APK: it is 1.2 GB. Copy `Breath of Fire IV.cue` and
+its two `.bin` tracks into the app's external files directory, which the
+activity names in a toast on first start:
+
+```
+Android/data/dev.bankor.bof4/files/disc/
+```
+
+or, with the phone attached:
+
+```sh
+adb push "Breath of Fire IV.cue" "Breath of Fire IV (USA) (Track 1).bin" \
+    "Breath of Fire IV (USA) (Track 2).bin" \
+    /sdcard/Android/data/dev.bankor.bof4/files/disc/
+```
+
+The port changes into that directory, so it finds `disc/` and the cue by
+relative name exactly as on the desktop. Settings and saves live beside the
+disc, in the same external files directory.
+
+Needs the Android SDK with an NDK (`ANDROID_HOME`, or
+`~/Library/Android/sdk`; `ODIN_ANDROID_NDK` picks a specific one), cmake,
+and a gradle. Odin's Android target only links shared objects
+(`-target:linux_arm64 -subtarget:android -build-mode:shared`), which is why
+the port is a `.so` a `NativeActivity` loads rather than an executable.
+
+The APK is arm64 only: the recompiler's ARM64 backend and the SDL2 build
+both target `arm64-v8a`. It is not yet verified on a device.
+
 Mods go in `port/mods/`, one directory each with a `mod.tsv` and a
 `mod.elf` (`BOF4_MODS` names another directory, or `""` for none). They
 are ps-recomp mods: hooks on the game's functions, in Odin or C, built
@@ -134,6 +176,7 @@ play with mods loaded.
 |---|---|
 | `port/src/qol` | features and mods, hooked into game functions |
 | `port/src/rec` | generated: the recompiled game code (not in the repo) |
+| `android/` | the Android app: Gradle project, activity, manifest |
 | `tools/` | `bof4tools` (in Odin): setup, disc and overlay extractors, map block tool, research helpers; Ghidra scripts |
 | `docs/` | reverse-engineering and modding notes: start at [docs/README.md](docs/README.md) |
 | `mods/` | mods built against the game's mod API (`mods/build.sh`) |
