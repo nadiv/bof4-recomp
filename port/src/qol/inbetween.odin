@@ -454,7 +454,7 @@ draw_otag_env :: proc() {
 	if inbetween.armed && cpu.state.r[31] == MAIN_DRAW_RET {
 		inbetween.armed = false
 		queue_inbetween()
-	} else if cpu.state.r[31] == MAIN_DRAW_RET && !io.events_frozen {
+	} else if cpu.state.r[31] == MAIN_DRAW_RET && !io.events_frozen && !smooth_rests() {
 		tween_draw(inbetween.draw_otag_env, inbetween.checkpoint)
 	}
 	inbetween.draw_otag_env()
@@ -466,6 +466,9 @@ queue_inbetween :: proc() {
 	// the passes (the next frame's logic) must not add to them.
 	matrix_end()
 	inbetween.next = 0
+	if smooth_rests() {
+		return
+	}
 	inbetween.sent_at = cpu.vblanks()
 	q := inbetween.noting
 	prev, cur := &inbetween.notes[(q + NOTES - 1) % NOTES].pose, &inbetween.notes[q].pose
@@ -492,6 +495,40 @@ queue_inbetween :: proc() {
 		}
 	}
 	inbetween.next = now + 1
+}
+
+// Smooth motion rests while the machine is behind the console's pace
+// (host.running_late), as a phone's is in a heavy scene: a picture that makes
+// the game and its sound late is worse than a repeated one. It tries again
+// after a rest, a longer one each time it soon falls behind again.
+@(private = "file")
+REST_MIN :: 120 // vblanks
+@(private = "file")
+REST_MAX :: 1800
+
+@(private = "file")
+rest: struct {
+	until, length: u64,
+}
+
+@(private = "file")
+smooth_rests :: proc() -> bool {
+	now := cpu.vblanks()
+	if now < rest.until {
+		return true
+	}
+	if !host.running_late() {
+		if now - rest.until > REST_MAX {
+			rest.length = 0
+		}
+		return false
+	}
+	rest.length = clamp(rest.length * 2, REST_MIN, REST_MAX)
+	rest.until = now + rest.length
+	if .Game in core.trace.active {
+		core.tracef(.Game, "inbetween: running late, smooth motion rests for %d vblanks", rest.length)
+	}
+	return true
 }
 
 // Present hook: draw the later extra pictures of the queue, each just before
@@ -524,9 +561,10 @@ inbetween_present :: proc() {
 }
 
 // Draw the queued frame's picture `f` of the way from the game frame before
-// it, as extra picture `index`. False when the GPU is busy. The pass draws
-// the hi-res target alone (render.hi_only_begin); one that turns out to read
-// VRAM it left undrawn is drawn again with both.
+// it, as extra picture `index`. False when the GPU is busy. The pass leaves
+// VRAM undrawn when its picture comes from the hi-res or wide target
+// (render.hi_only_begin); one that turns out to read it is drawn again in
+// full.
 @(private = "file")
 inbetween_pass :: proc(f: f64, index: int) -> bool {
 	ok, missed := inbetween_draw(f, index, true)
@@ -553,7 +591,7 @@ inbetween_draw :: proc(f: f64, index: int, hi_only: bool) -> (ok, missed: bool) 
 	}
 	defer psx.checkpoint_restore(inbetween.checkpoint)
 	// Ends before the restore (defers run last first).
-	hi := hi_only && render.hi_only_begin()
+	hi := hi_only && render.hi_only_begin(host.extra_frame_wide(i32(i16(cpu.lh(main.r[5])))))
 	defer if hi {
 		missed = render.hi_only_end()
 	}

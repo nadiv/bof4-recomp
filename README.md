@@ -146,30 +146,47 @@ The port changes into that directory, so it finds `disc/` and the cue by
 relative name exactly as on the desktop. Settings and saves live beside the
 disc, in the same external files directory.
 
-The screen has the buttons a mobile game would, and only those the moment
-takes, in place of a pad:
+The screen has the buttons a mobile game would, with the game's own icons,
+and only those the moment takes, in place of a pad:
 
-- **Field**: drag on the left to walk (far to run), drag elsewhere to turn
-  the camera, tap a spot to walk there. TALK and SKILL at the bottom right,
-  the camera's turns above them, MENU, SWAP (who leads) and GOAL at the top
-  right. Tap the minimap for a large map, and a spot on that to walk there.
-- **World map**: ENTER and CAMP, L1 and R1, MENU and MAP.
-- **Talk**: tap anywhere, or NEXT.
-- **Menus**: tap a row to pick it, or use the cross, OK and BACK.
-- **Battle**: tap a command, or use the cross and the buttons.
-- **Movies**: SKIP.
+- **Field**: drag on the left to walk (past about half the stick's reach to
+  run), drag elsewhere to turn the camera, tap a spot to walk there, tap a
+  person to walk up and talk. TALK, CHECK or ACT shows at the bottom right
+  only while Confirm would do something; SKILL beside it; MENU, and SWAP
+  (who leads) with a party, at the top right. The objective is in the camp
+  menu's Journal.
+- **Minimap**: a tap opens it large: drag, pinch or + and - to look around,
+  tap a spot to walk there. HIDE turns the minimap off, and MAP brings it
+  back.
+- **World map**: the stick walks; ENTER on a place, LOOK at a road's "?" or
+  "!"; MENU and CAMP at the top right. MAP opens the zoomed-out map: the
+  stick moves about it, PREV and NEXT jump between places, and with Shift
+  learned OK travels.
+- **Talk and scenes**: tap anywhere to go on; hold FAST to hurry them, with
+  the sound off.
+- **Movies and splashes**: tap to skip.
+- **Title and memory cards**: tap what you want; a save file takes a first
+  tap to show and a second to take.
+- **Menus**: tap a row, or drag to move the cursor; OK, BACK, and PREV and
+  NEXT for pages and characters.
+- **Battle**: tap a command; BACK, INFO (about the enemy), MORE (holds the
+  second page open, for Charge and Escape) and COMBO. The buttons leave
+  while a round plays, where a tap still answers a timed hit.
+- **Minigames** show the PS1 pad, as their prompts name its buttons.
 
 Setting > Screen has the buttons' opacity, an FPS counter (top right) and
-"Classic pad", which brings the PS1 pad back.
+"Classic pad", which brings the PS1 pad back everywhere.
 
 The picture fills the phone's screen by showing more of the scene to each
-side (`[window] widescreen`, on by default there); menus, movies and most
-painted backdrops keep the PS1's width. A bof4.ini already on the phone keeps
-its own setting: switch it in the camp menu under Setting > Extras > Look. The wider
-picture costs speed, as the phone draws it on its CPU. Disc loads and long
-black screens are run ahead without sound, as a phone cannot keep sound whole
-through them (Setting > Extras > Pace > Skip black plays black screens in
-real time instead).
+side (`[window] widescreen`, on by default there), the backdrop of the camp
+menu and the memory card screens included. Title screens and movies keep
+the PS1's shape, their sides filled out from the picture. A bof4.ini already
+on the phone keeps its own setting: switch it in the camp menu under Setting
+> Extras > Look. The wider picture costs speed, as the phone draws it on its
+CPU; smooth motion rests while the phone falls behind, so the sound stays
+whole. Disc loads and long black screens are run ahead without sound, as a
+phone cannot keep sound whole through them (Setting > Extras > Pace > Skip
+black plays black screens in real time instead).
 
 Needs the Android SDK with an NDK (`ANDROID_HOME`, or
 `~/Library/Android/sdk`; `ODIN_ANDROID_NDK` picks a specific one), cmake,
@@ -178,7 +195,7 @@ and a gradle. Odin's Android target only links shared objects
 the port is a `.so` a `NativeActivity` loads rather than an executable.
 
 The APK is arm64 only: the recompiler's ARM64 backend and the SDL2 build
-both target `arm64-v8a`. It is not yet verified on a device.
+both target `arm64-v8a`.
 
 Mods go in `port/mods/`, one directory each with a `mod.tsv` and a
 `mod.elf` (`BOF4_MODS` names another directory, or `""` for none). They

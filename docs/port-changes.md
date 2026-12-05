@@ -24,6 +24,9 @@ up, fix or open up what it already does.
   nearest or linear filter, pause when unfocused (and Pause/P/guide button).
 - Hi-res drawing: the scene at 1, 2 or 4 times the PS1 resolution, drawn on
   the GPU (Vulkan 1.3, default) or the CPU, in true colour with no dither.
+- Widescreen: more of the scene to each side on a wider screen; the camp
+  menu's and the memory card screens' ornamental backdrop is mirrored out to
+  fill it.
 - Smooth motion: an in-between picture for every repeated frame, so the
   30 fps game shows at 60/120/240 Hz (field and battle redraw the scene with
   blended matrices; other screens blend their prims).
