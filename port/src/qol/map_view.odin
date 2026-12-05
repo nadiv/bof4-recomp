@@ -1,8 +1,9 @@
 // The large map: the leader's layer of the collision grid over the picture,
 // turned as the minimap is, with the exits, the stairs, the NPCs and the
 // leader. A tap on the minimap opens it (touch_ui.odin); a tap on a tile
-// walks the leader there (tap_walk.odin), one off the map closes it. The
-// field runs on under it, so it closes by itself when the game takes control.
+// walks the leader there (tap_walk.odin), one off the map closes it, a drag
+// moves it and a pinch or its buttons zoom it. The field runs on under it, so
+// it closes by itself when the game takes control.
 //
 // It is host drawing (the OSD overlay), as the minimap is.
 package qol
@@ -31,6 +32,14 @@ REPAINT :: 10
 // Cells round a tap searched for one the leader can reach.
 @(private = "file")
 NEAR :: 3
+// How far the view zooms in on the fitted one, and the most of a cell's side.
+@(private = "file")
+ZOOM_MAX :: 8.0
+@(private = "file")
+ZOOMED_CELL_MAX :: 40.0
+// A button press's zoom.
+@(private)
+MAP_ZOOM_STEP :: 1.5
 
 @(private = "file")
 OBJ_POS :: 0xc // s32 16.16 x, height, z, then the layer byte
@@ -73,6 +82,10 @@ map_view: struct {
 	place:   [2]u32, // map and section opened on
 	painted: u64,    // vblank
 	view:    View,
+	// The player's look: the zoom on the fitted view (1 the whole map) and
+	// the tiles its middle is moved by.
+	zoom:    f64,
+	shift:   [2]f64,
 }
 
 @(private)
@@ -85,8 +98,59 @@ map_view_open :: proc() {
 	if !player_control() || map_editor.on {
 		return
 	}
-	map_view = {open = true, place = {cpu.lhu(MAP_ID), cpu.lbu(MAP_SECTION)}}
+	map_view = {open = true, place = {cpu.lhu(MAP_ID), cpu.lbu(MAP_SECTION)}, zoom = 1}
 	paint()
+}
+
+// Fingers on the map: dragged by g.pan and zoomed by g.zoom about g.at, in
+// canvas pixels.
+@(private)
+map_view_gesture :: proc(g: host.Touch_Gesture) {
+	if !map_view.open {
+		return
+	}
+	map_look({f64(g.pan.x), f64(g.pan.y)}, f64(g.zoom), {f64(g.at.x), f64(g.at.y)})
+}
+
+// Zoom about the area's middle.
+@(private)
+map_view_zoom :: proc(factor: f64) {
+	if map_view.open {
+		map_look({}, factor, {f64(AREA[0] + AREA[2]) / 2, f64(AREA[1] + AREA[3]) / 2})
+	}
+}
+
+// Move the picture by `pan`, then zoom it by `factor` keeping what lies at
+// canvas point `at` there.
+@(private = "file")
+map_look :: proc(pan: [2]f64, factor: f64, at: [2]f64) {
+	g, ok := grid_of(cpu.lbu(leader_obj() + OBJ_POS + 12))
+	if !ok {
+		return
+	}
+	base := fit(g)
+	v := looked_at(base)
+	moved := v
+	moved.at -= turned(v, pan / v.scale)
+	under := tile_at(moved, at)
+	furthest := clamp(ZOOMED_CELL_MAX / base.scale, 1, ZOOM_MAX)
+	map_view.zoom = clamp(map_view.zoom * factor, 1, furthest)
+	moved.scale = base.scale * map_view.zoom
+	moved.at = under - turned(moved, from_middle(at) / moved.scale)
+	// The middle stays over the map.
+	lo, hi := open_bounds(g)
+	moved.at = {clamp(moved.at.x, f64(lo.x), f64(hi.x)), clamp(moved.at.y, f64(lo.y), f64(hi.y))}
+	map_view.shift = map_view.zoom == 1 ? {} : moved.at - base.at
+	paint()
+}
+
+// The fitted view as the player looks at it.
+@(private = "file")
+looked_at :: proc(base: View) -> View {
+	v := base
+	v.scale *= map_view.zoom
+	v.at += map_view.shift
+	return v
 }
 
 @(private)
@@ -162,9 +226,25 @@ walkable :: proc(g: Grid, x, z: i32) -> bool {
 // The cell under canvas point p.
 @(private = "file")
 cell_at :: proc(v: View, p: [2]f64) -> [2]i32 {
-	du := (p.x - f64(AREA[0] + AREA[2]) / 2) / v.scale
-	dv := (p.y - f64(AREA[1] + AREA[3]) / 2) / v.scale
-	return {i32(math.floor(v.at.x + du * v.cos - dv * v.sin + 0.5)), i32(math.floor(v.at.y + du * v.sin + dv * v.cos + 0.5))}
+	t := tile_at(v, p)
+	return {i32(math.floor(t.x + 0.5)), i32(math.floor(t.y + 0.5))}
+}
+
+// The tile position under canvas point p.
+@(private = "file")
+tile_at :: proc(v: View, p: [2]f64) -> [2]f64 {
+	return v.at + turned(v, from_middle(p) / v.scale)
+}
+
+@(private = "file")
+from_middle :: proc(p: [2]f64) -> [2]f64 {
+	return p - {f64(AREA[0] + AREA[2]) / 2, f64(AREA[1] + AREA[3]) / 2}
+}
+
+// A step on the canvas, in tiles' units, as a step over the grid.
+@(private = "file")
+turned :: proc(v: View, d: [2]f64) -> [2]f64 {
+	return {d.x * v.cos - d.y * v.sin, d.x * v.sin + d.y * v.cos}
 }
 
 // Where tile position t lies on the canvas.
@@ -182,7 +262,19 @@ screen_of :: proc(v: View, t: [2]f64) -> [2]f64 {
 fit :: proc(g: Grid) -> (v: View) {
 	yaw := f64(cpu.lhu(CAMERA_YAW)) * (2 * math.PI / 4096)
 	v.cos, v.sin = math.cos(yaw), math.sin(yaw)
-	lo, hi := [2]i32{g.w, g.h}, [2]i32{-1, -1}
+	lo, hi := open_bounds(g)
+	v.at = {f64(lo.x + hi.x) / 2, f64(lo.y + hi.y) / 2}
+	half := [2]f64{f64(hi.x - lo.x) / 2 + 1, f64(hi.y - lo.y) / 2 + 1}
+	wide := half.x * abs(v.cos) + half.y * abs(v.sin)
+	tall := half.x * abs(v.sin) + half.y * abs(v.cos)
+	v.scale = min(CELL_MAX, f64(AREA[2] - AREA[0]) / 2 / wide, f64(AREA[3] - AREA[1]) / 2 / tall)
+	return
+}
+
+// The least and most cells of grid g that are open.
+@(private = "file")
+open_bounds :: proc(g: Grid) -> (lo, hi: [2]i32) {
+	lo, hi = {g.w, g.h}, {-1, -1}
 	for z in 0 ..< g.h {
 		for x in 0 ..< g.w {
 			if walkable(g, x, z) {
@@ -194,11 +286,6 @@ fit :: proc(g: Grid) -> (v: View) {
 	if hi.x < lo.x {
 		lo, hi = {}, {g.w - 1, g.h - 1}
 	}
-	v.at = {f64(lo.x + hi.x) / 2, f64(lo.y + hi.y) / 2}
-	half := [2]f64{f64(hi.x - lo.x) / 2 + 1, f64(hi.y - lo.y) / 2 + 1}
-	wide := half.x * abs(v.cos) + half.y * abs(v.sin)
-	tall := half.x * abs(v.sin) + half.y * abs(v.cos)
-	v.scale = min(CELL_MAX, f64(AREA[2] - AREA[0]) / 2 / wide, f64(AREA[3] - AREA[1]) / 2 / tall)
 	return
 }
 
@@ -211,13 +298,13 @@ paint :: proc() {
 	}
 	rect(pix, PANEL, COL_EDGE)
 	rect(pix, {PANEL[0] + 2, PANEL[1] + 2, PANEL[2] - 2, PANEL[3] - 2}, COL_BACK)
-	text(pix, "MAP - tap a place to walk there", PANEL[0] + 16, PANEL[1] + 11, COL_TEXT)
+	text(pix, "MAP - tap to walk, drag or pinch to look", PANEL[0] + 16, PANEL[1] + 11, COL_TEXT)
 
 	leader := leader_obj()
 	pos := leader + OBJ_POS
 	g, ok := grid_of(cpu.lbu(pos + 12))
 	if ok {
-		v := fit(g)
+		v := looked_at(fit(g))
 		map_view.view = v
 		for y in AREA[1] ..< AREA[3] {
 			for x in AREA[0] ..< AREA[2] {
@@ -241,13 +328,17 @@ paint :: proc() {
 			if cpu.lbu(npc) == 0 {
 				continue
 			}
-			disc(pix, screen_of(v, tile_of(npc + OBJ_POS)), radius, COL_NPC)
+			if at := screen_of(v, tile_of(npc + OBJ_POS)); in_area(at, radius) {
+				disc(pix, at, radius, COL_NPC)
+			}
 		}
 		yaw := f64(cpu.lhu(CAMERA_YAW)) * (2 * math.PI / 4096)
 		me := screen_of(v, tile_of(pos))
 		facing := f64(cpu.lbu(leader + OBJ_DIRECTION) & 7) * (math.PI / 4) - yaw
-		disc(pix, me, 9, 0xff202428)
-		pointer(pix, me, facing, 9, COL_LEADER)
+		if in_area(me, 9) {
+			disc(pix, me, 9, 0xff202428)
+			pointer(pix, me, facing, 9, COL_LEADER)
+		}
 		north := [2]f64{f64(AREA[2]) - 14, f64(AREA[1]) + 18}
 		pointer(pix, north, -yaw, 10, COL_NORTH)
 		text(pix, "N", int(north.x) - 4, int(north.y) + 14, COL_NORTH)
@@ -271,6 +362,12 @@ paint :: proc() {
 @(private = "file")
 tile_of :: proc(pos: u32) -> [2]f64 {
 	return {f64(i32(cpu.lw(pos))) / 0x10000, f64(i32(cpu.lw(pos + 8))) / 0x10000}
+}
+
+// Whether a mark of radius r about canvas point p lies in the map's area.
+@(private = "file")
+in_area :: proc(p: [2]f64, r: f64) -> bool {
+	return p.x - r >= f64(AREA[0]) && p.x + r < f64(AREA[2]) && p.y - r >= f64(AREA[1]) && p.y + r < f64(AREA[3])
 }
 
 @(private = "file")
