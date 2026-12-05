@@ -95,9 +95,10 @@ Option :: struct {
 	mobile:       bool,
 }
 
-// Most options on one page.
+// Most options on one page. Android's Display page has 11 (3 mobile-only +
+// 8 common); desktop's has 10 (8 common + 2 desktop-only).
 @(private)
-OPTIONS_PAGE_MAX :: 10
+OPTIONS_PAGE_MAX :: 11
 
 // The least an on-screen pad shows: a pad that cannot be seen cannot be used
 // to bring it back.
@@ -106,7 +107,7 @@ MIN_PAD_OPACITY :: 0.1
 
 // Options in all; checked against the table as it is built.
 @(private)
-OPTION_COUNT :: 72
+OPTION_COUNT :: 73
 
 @(private)
 options: [OPTION_COUNT]Option
@@ -162,6 +163,7 @@ options_init :: proc() {
 		{page = .Look, section = "text", key = "descriptions", label = "Gear text", help = "Gear descriptions show hidden effects", value = &config.text_descriptions},
 		// Phone-only rows sit at the page's start, which desktop drops.
 		{page = .Display, section = "window", key = "pad_opacity", label = "Pad alpha", help = "How solid the on-screen pad is", value = &config.window_pad_opacity, lo = MIN_PAD_OPACITY, hi = 1, step = 0.1, format = "%.0f%%", percent = true, apply = apply_overlay, mobile = true},
+		{page = .Display, section = "window", key = "classic_pad", label = "Classic pad", help = "A PS1 pad in place of the screen's buttons", value = &config.window_classic_pad, mobile = true},
 		{page = .Display, section = "window", key = "show_fps", label = "Show FPS", help = "Frames reaching the screen a second", value = &config.window_show_fps, apply = apply_overlay, mobile = true},
 		{page = .Display, section = "window", key = "detail", label = "Detail", help = "Draw the scene at 1, 2 or 4x resolution", value = &config.window.detail, apply = apply_window},
 		{page = .Display, section = "window", key = "filter", label = "Filter", help = "Sharp pixels, or smoothed", value = &config.window.filter, apply = apply_window},

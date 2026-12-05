@@ -188,8 +188,10 @@ RESTART_INFO :: "Restart to apply."
 PAGES_W :: 72
 @(private = "file")
 OPTIONS_W :: 136
+// Panel height: LIST_TOP + OPTIONS_PAGE_MAX rows + LIST_TOP for symmetric
+// margins (6 + 11*14 + 6 = 166).
 @(private = "file")
-PANEL_H :: 152
+PANEL_H :: 166
 @(private = "file")
 LIST_TOP :: 6
 @(private = "file")
