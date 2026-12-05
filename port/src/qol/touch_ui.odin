@@ -1,12 +1,18 @@
-// A touch screen's controls as the game's own: the buttons the screen shown
-// takes, placed for two thumbs (host.touch_layout_set), in place of a drawn
-// PS1 pad. On a field map a stick under the left thumb walks (and runs, pushed
-// far), the talk button and the field skill sit under the right, the camp menu
-// is at the top right and the minimap at the top left, which a tap opens
-// large (map_view.odin). A talk takes a tap anywhere, a menu a tap on its row
-// (mouse_menus.odin), and a battle, a choice or a menu has the cross and the
-// buttons it reads. Where the port cannot tell, and in the minigames, which
-// are played on the pad, the pad shows ([window] classic_pad always).
+// A touch screen's controls as a phone game's own: the buttons the screen
+// shown takes, placed for two thumbs (host.touch_layout_set) and carrying the
+// game's own icons (touch_icons.odin), in place of a drawn PS1 pad.
+//
+// On a field map a stick under the left thumb walks (and runs, pushed far);
+// under the right sit the field skill and, while there is someone or
+// something to act on (interact.odin), a button for it; a tap on a person
+// walks up and talks (tap_walk.odin). The camp menu is at the top right and
+// the minimap at the top left, which a tap opens large (map_view.odin). The
+// title, the card's slots and menus take taps on what they show
+// (mouse_menus.odin) and drags that step the cursor; a movie, a splash or a
+// talk takes a tap anywhere, and a talk has a button held to hurry it. A
+// battle's buttons show while the party chooses. Where the port cannot tell,
+// and in the minigames, which are played on the pad, the pad shows ([window]
+// classic_pad always).
 //
 // The buttons are named for the game's actions and hold whatever the chosen
 // controller layout gives each (action_mask).
@@ -15,6 +21,7 @@ package qol
 import "core:fmt"
 
 import cpu "ps:psx/cpu"
+import gpu "ps:psx/gpu"
 import host "ps:psx/host"
 import mdec "ps:psx/mdec"
 
@@ -22,16 +29,22 @@ import "ps:core"
 
 @(private)
 Touch_Screen :: enum u8 {
-	Pad,    // the console's
-	Menu,   // lists
-	Title,  // the screens before the field with no list up
+	Splash,     // the pictures before the title, and unknown ones: a tap goes on
+	Title_Menu, // new game, load game, options
+	Slots,      // a card screen's choice of memory card
+	Files,      // and its save files
+	Name,       // naming the hero
+	Pad,        // the console's
+	Menu,       // lists
 	Movie,
 	Field,
-	World,  // the world map
-	Talk,   // a text box or a scene holds the leader
+	World,      // the world map
+	Chart,      // the world map zoomed out
+	Skill,      // a field skill holds the leader, such as looking out
+	Talk,       // a text box or a scene holds the leader
 	Choice,
 	Battle,
-	Map,    // the large map
+	Map,        // the large map
 }
 
 @(private)
@@ -40,7 +53,21 @@ Touch_Act :: enum u8 {
 	Map_Open,
 	Map_Close,
 	Map_Hide,
+	Map_In,
+	Map_Out,
+	Hurry,     // held: a talk or a scene runs unpaced
+	More,      // the battle's second command page, held open until pressed again
 }
+
+// The world map's leader: what they are about (u8), the game's zoomed-out map
+// (Select) among it.
+@(private = "file")
+WORLD_DOING :: 0x5
+@(private = "file")
+WORLD_CHART :: 2
+// u8, bit 0: Shift is learned, and Confirm on the zoomed-out map travels.
+@(private = "file")
+SHIFT_FLAGS :: 0x8011b893
 
 @(private = "file")
 MODE_NONE :: 0
@@ -52,10 +79,61 @@ MODE_CAMP :: 3
 MODE_BATTLE :: 5
 @(private = "file")
 MODE_SHOP :: 7
+
+// The title's overlay (DEMO) in SLOT_ENGINE, and where it stands: u16 phase
+// and step, the step's own part, and the title menu's cursor (0 new game, 1
+// load game, bit 7 the options below them). On the card screens a byte says
+// whether the slot is being chosen, and another which one it is.
+@(private = "file")
+TITLE_ID :: 0x10
+@(private = "file")
+TITLE_PHASE :: 0x801148d2
+@(private = "file")
+TITLE_STEP :: 0x801148d4
+@(private = "file")
+TITLE_PART :: 0x801148e4
+@(private = "file")
+TITLE_CURSOR :: 0x801148e6
+@(private = "file")
+TITLE_OPTIONS :: 0x80
+// The card screens, the title's and the camp's: u8 state and its step, then
+// the slot and the file under the cursor.
+@(private = "file")
+CARD_STATE :: 0x8011bf9c
+@(private = "file")
+CARD_CHOOSING :: 1
+@(private = "file")
+CARD_LISTING :: 3
+@(private = "file")
+CARD_STEP :: 0x8011bf9d
+@(private = "file")
+CARD_SLOT :: 0x8011bfb1
+@(private = "file")
+CARD_FILE :: 0x8011bfb2
+// The files' pictures: three across and five down, each column a little lower
+// than the one before, from the first one's corner.
+@(private = "file")
+FILES :: 15
+@(private = "file")
+FILES_ACROSS :: 3
+@(private = "file")
+FILE_ORIGIN :: [2]f32{22, 84}
+@(private = "file")
+FILE_PITCH :: 20
+@(private = "file")
+FILE_DROP :: 4
+// Where they lie on the title's 320 x 240 screen, as left, top, right,
+// bottom.
+@(private = "file")
+TITLE_BOXES := [3][4]f32{{56, 168, 156, 186}, {160, 168, 262, 186}, {104, 186, 212, 204}}
+@(private = "file")
+SLOT_BOXES := [2][4]f32{{100, 100, 220, 136}, {100, 136, 220, 175}}
+
 // The command window of a battle (battle.md, Command input): its main page's
 // draw, in overlay 0x32, with the window's record in WIN_CURRENT (+8 x, +10
 // y, s16) as it runs; the command cursor in the input state; and where the
-// four commands lie from the record's spot.
+// four commands lie from the record's spot, and the second page's two, whose
+// cursors follow them.
 @(private = "file")
 COMMAND_DRAW :: 0x801c49ec
 @(private = "file")
@@ -67,9 +145,13 @@ COMMAND_CURSOR :: BATTLE_STATE + 15
 @(private = "file")
 COMMANDS :: [4]i32{44, 24, 56, 64} // x, y, width, height from the window
 @(private = "file")
+SECOND_PAGE :: [4]i32{102, 24, 56, 32}
+@(private = "file")
+COMMAND_ROW :: 16
+@(private = "file")
 OBJ_STATE :: 0x4 // u8
 @(private = "file")
-STATE_FIELD_MENU :: 6
+STATE_FIELD_MENU :: 6 // a field menu, or a field skill under way
 @(private = "file")
 BOX_CHOICE :: 2 // u8 box +0: a choice, or a wait for the script
 @(private = "file")
@@ -89,6 +171,10 @@ SETTLE :: 10
 ui: struct {
 	seen, shown:  Touch_Screen,
 	since:        u64,
+	icons:        bool, // loaded
+	titled:       bool, // the title menu has shown since the title began
+	hurrying:     bool, // the Hurry button is held
+	more:         bool, // the second command page is held open
 	// The command window: where it was drawn, and on which vblank.
 	command_draw: cpu.Func_Proc,
 	command_at:   [2]i32,
@@ -119,7 +205,7 @@ command_draw :: proc() {
 @(private)
 touch_ui_takes_taps :: proc() -> bool {
 	#partial switch ui.shown {
-	case .Menu, .Title, .Choice, .Battle, .Map:
+	case .Menu, .Name, .Title_Menu, .Slots, .Files, .Choice, .Battle, .Map:
 		return host.touch_ui && !config.window_classic_pad
 	}
 	return false
@@ -135,9 +221,15 @@ touch_ui_vblank :: proc() {
 	host.osd_inset_corner = !config.window_classic_pad
 	if config.window_classic_pad {
 		map_view_close()
+		hurry(false)
+		ui.more = false
 		ui.shown = .Pad
 		host.touch_layout_set(nil)
 		return
+	}
+	if !ui.icons {
+		ui.icons = true
+		touch_icons_load()
 	}
 	if act, ok := host.touch_action_take(); ok {
 		switch Touch_Act(act) {
@@ -150,7 +242,17 @@ touch_ui_vblank :: proc() {
 			map_view_close()
 			config.field_minimap = false
 			config_write({{"field", "minimap", "false"}})
+		case .Map_In:
+			map_view_zoom(MAP_ZOOM_STEP)
+		case .Map_Out:
+			map_view_zoom(1 / MAP_ZOOM_STEP)
+		case .Hurry: // while held, below
+		case .More:
+			ui.more = !ui.more
 		}
+	}
+	if g, ok := host.touch_gesture_take(); ok {
+		map_view_gesture(g)
 	}
 	map_view_vblank()
 
@@ -161,6 +263,12 @@ touch_ui_vblank :: proc() {
 	// The large map comes and goes with the finger.
 	if ui.seen != ui.shown && (now - ui.since >= SETTLE || ui.seen == .Map || ui.shown == .Map) {
 		ui.shown = ui.seen
+		// A thumb resting from the last screen must not act on a talk, a
+		// choice, a battle or a scene.
+		#partial switch ui.shown {
+		case .Talk, .Choice, .Battle, .Movie, .Splash:
+			host.touch_flush()
+		}
 		if .Game in core.trace.active {
 			core.tracef(.Game, "touch: %v (mode %d, engine %02x)", ui.shown, cpu.lhu(GAME_MODE), cpu.lw(SLOT_ENGINE))
 		}
@@ -170,7 +278,33 @@ touch_ui_vblank :: proc() {
 			screen_tap(tap)
 		}
 	}
+	hurry(ui.shown == .Talk && host.touch_holds_action(u8(Touch_Act.Hurry)))
+	hold_more()
 	host.touch_layout_set(layout_of(ui.shown))
+}
+
+// Run emulated time unpaced, the sound off, while `on`; the host's flag is
+// touched only on a change, as a skipped cinematic sets it too.
+@(private = "file")
+hurry :: proc(on: bool) {
+	if on != ui.hurrying {
+		ui.hurrying = on
+		host.skipping = on
+	}
+}
+
+// The second command page (Charge, Escape) shows while the pad's R1 is held:
+// More holds it until pressed again, the page is left or Back is.
+@(private = "file")
+hold_more :: proc() {
+	if !ui.more {
+		return
+	}
+	if ui.shown != .Battle || !at_command_window() || host.touch_held() & button_of(.Cancel) != 0 {
+		ui.more = false
+		return
+	}
+	host.press_for(host.PAD_R1, 2)
 }
 
 @(private = "file")
@@ -185,7 +319,8 @@ screen_now :: proc() -> Touch_Screen {
 		return .Pad
 	}
 	mode := cpu.lhu(GAME_MODE)
-	field := cpu.lw(SLOT_ENGINE) == FLD_MAIN_ID
+	engine := cpu.lw(SLOT_ENGINE)
+	field := engine == FLD_MAIN_ID
 	if mode == MODE_BATTLE {
 		return .Battle
 	}
@@ -194,7 +329,29 @@ screen_now :: proc() -> Touch_Screen {
 		return ui.seen == .Map ? .Field : ui.seen
 	}
 	if !field {
-		return menu_bar_up() ? .Menu : .Title
+		if engine == TITLE_ID {
+			switch phase, step := cpu.lhu(TITLE_PHASE), cpu.lhu(TITLE_STEP); {
+			case phase == 1 && step == 2:
+				return .Splash
+			case phase == 2 && step == 2:
+				ui.titled = true
+				return .Title_Menu
+			case phase == 3 && step == 0:
+				if cpu.lhu(TITLE_PART) == 1 {
+					return card_screen()
+				}
+				// The boot's logos pass through here too.
+				return ui.titled ? .Name : .Splash
+			}
+		} else {
+			ui.titled = false
+		}
+		return menu_bar_up() ? .Menu : .Splash
+	}
+	if mode == MODE_CAMP && !menu_bar_up() {
+		if state := cpu.lbu(CARD_STATE); state == CARD_CHOOSING || state == CARD_LISTING {
+			return card_screen()
+		}
 	}
 	if mode == MODE_CAMP || mode == MODE_SHOP {
 		return .Menu
@@ -204,15 +361,33 @@ screen_now :: proc() -> Touch_Screen {
 	}
 	bars := menu_bar_up()
 	if on_world_map() {
+		if cpu.lbu(leader_obj() + WORLD_DOING) == WORLD_CHART {
+			return .Chart
+		}
 		return bars ? .Menu : .World
 	}
 	if cpu.lbu(leader_obj() + OBJ_STATE) == STATE_FIELD_MENU {
-		return .Menu
+		return bars ? .Menu : .Skill
 	}
 	if box := cpu.lw(TEXT_BOX); in_ram(box) && offers_choice(box) {
 		return .Choice
 	}
 	return bars ? .Menu : .Talk
+}
+
+// Where a card screen stands.
+@(private = "file")
+card_screen :: proc() -> Touch_Screen {
+	switch cpu.lbu(CARD_STATE) {
+	case CARD_CHOOSING:
+		return .Slots
+	case CARD_LISTING:
+		if cpu.lbu(CARD_STEP) == 0 {
+			return .Files
+		}
+	}
+	// Checking the card, or asking whether: a screen of lists.
+	return .Choice
 }
 
 // A box waits in one state both on a choice and on its script: a choice's
@@ -240,6 +415,13 @@ offers_choice :: proc(box: u32) -> bool {
 	return false
 }
 
+// A tap at display pixel `p` on the title's own 320 x 240 screen, whatever
+// the mode it is shown in.
+@(private = "file")
+on_title :: proc(p: [2]f32) -> [2]f32 {
+	return p * {320 / f32(max(gpu.display.w, 1)), 240 / f32(max(gpu.display.h, 1))}
+}
+
 // A tap on a screen of lists: the row tapped is chosen. In a battle a tap off
 // any list confirms, as a timed hit wants.
 @(private = "file")
@@ -247,8 +429,28 @@ screen_tap :: proc(tap: [2]f32) {
 	#partial switch ui.shown {
 	case .Map:
 		map_view_tap(tap)
-	case .Menu, .Title, .Choice:
+	case .Menu, .Name, .Choice:
 		mouse_menus_tap(tap)
+	case .Title_Menu:
+		if i, ok := box_at(TITLE_BOXES[:], on_title(tap)); ok {
+			cursor := i < 2 ? u32(i) : cpu.lhu(TITLE_CURSOR) & 1 | TITLE_OPTIONS
+			cpu.sh(TITLE_CURSOR, cursor)
+			host.press_for(host.PAD_CROSS, host.TAP_HOLD)
+		}
+	case .Slots:
+		if i, ok := box_at(SLOT_BOXES[:], on_title(tap)); ok {
+			cpu.sb(CARD_SLOT, u32(i))
+			host.press_for(button_of(.Confirm), host.TAP_HOLD)
+		}
+	case .Files:
+		// A first tap shows a file, a second takes it.
+		if k, ok := file_at(on_title(tap)); ok {
+			if u32(k) == cpu.lbu(CARD_FILE) {
+				host.press_for(button_of(.Confirm), host.TAP_HOLD)
+			} else {
+				cpu.sb(CARD_FILE, u32(k))
+			}
+		}
 	case .Battle:
 		if !command_tap(tap) && !mouse_menus_tap(tap) {
 			host.press_for(button_of(.Confirm), host.TAP_HOLD)
@@ -256,24 +458,59 @@ screen_tap :: proc(tap: [2]f32) {
 	}
 }
 
+// The box of `boxes` (left, top, right, bottom) a tap lies in.
+@(private = "file")
+file_at :: proc(p: [2]f32) -> (int, bool) {
+	for k in 0 ..< FILES {
+		across := f32(k % FILES_ACROSS)
+		at := p - FILE_ORIGIN - {FILE_PITCH * across, FILE_PITCH * f32(k / FILES_ACROSS) + FILE_DROP * across}
+		if at.x >= 0 && at.y >= 0 && at.x < FILE_PITCH && at.y < FILE_PITCH {
+			if .Game in core.trace.active {
+				core.tracef(.Game, "touch: file %d", k)
+			}
+			return k, true
+		}
+	}
+	return 0, false
+}
+
+@(private = "file")
+box_at :: proc(boxes: [][4]f32, tap: [2]f32) -> (int, bool) {
+	for b, i in boxes {
+		if tap.x >= b[0] && tap.y >= b[1] && tap.x < b[2] && tap.y < b[3] {
+			if .Game in core.trace.active {
+				core.tracef(.Game, "touch: %v box %d", ui.shown, i)
+			}
+			return i, true
+		}
+	}
+	return 0, false
+}
+
 // A tap on one of the command window's commands takes it: Attack, Special,
-// Item or Guard.
+// Item or Guard, and with the second page open, Charge or Escape.
 @(private = "file")
 command_tap :: proc(tap: [2]f32) -> bool {
-	// The window drawn lately: its second page and its own slides aside.
-	if !at_command_menu() || cpu.lbu(COMMAND_CURSOR) > 3 || cpu.vblanks() - ui.command_when > 4 {
+	// The window drawn lately: its own slides aside.
+	if cpu.vblanks() - ui.command_when > 4 {
 		return false
 	}
-	area := COMMANDS
+	area, first := COMMANDS, i32(0)
+	if at_second_page() {
+		area, first = SECOND_PAGE, CHARGE
+	} else if !at_command_menu() || cpu.lbu(COMMAND_CURSOR) >= CHARGE {
+		return false
+	}
 	x := i32(tap.x) - ui.command_at.x - area[0]
 	y := i32(tap.y) - ui.command_at.y - area[1]
 	if x < 0 || y < 0 || x >= area[2] || y >= area[3] {
 		return false
 	}
+	command := first + y / COMMAND_ROW
 	if .Game in core.trace.active {
-		core.tracef(.Game, "touch: command %d", y / (area[3] / 4))
+		core.tracef(.Game, "touch: command %d", command)
 	}
-	cpu.sb(COMMAND_CURSOR, u32(y / (area[3] / 4)))
+	cpu.sb(COMMAND_CURSOR, u32(command))
 	host.press_for(button_of(.Confirm), host.TAP_HOLD)
 	return true
 }
@@ -303,59 +540,92 @@ button_of :: proc(a: Action) -> u16 {
 }
 
 // Sizes and places below are in the screen's short side, inward from the
-// anchored edges.
+// anchored edges. A wide screen leaves each side of the console's picture
+// about 0.4 of it, where the buttons keep.
 
+// A round button holding `bits`, with a sign or one of the game's pictures
+// over its caption.
 @(private = "file")
-round :: proc(l: ^host.Touch_Layout, anchor: host.Touch_Anchor, at: [2]f32, r: f32, bits: u16, label: string, glyph: host.Touch_Glyph = .None) {
-	host.touch_add(l, {bits = bits, anchor = anchor, at = at, size = {r, r}, label = label, glyph = glyph})
+round :: proc(l: ^host.Touch_Layout, anchor: host.Touch_Anchor, at: [2]f32, r: f32, bits: u16, label: string, glyph: host.Touch_Glyph = .None, icon: Touch_Pic = .None) {
+	host.touch_add(l, {bits = bits, anchor = anchor, at = at, size = {r, r}, label = label, glyph = glyph, icon = u8(icon)})
 }
 
+// A round button of the port's own.
 @(private = "file")
-pill :: proc(l: ^host.Touch_Layout, anchor: host.Touch_Anchor, at: [2]f32, half_width: f32, bits: u16, label: string, act: Touch_Act = .None) {
-	host.touch_add(l, {bits = bits, action = u8(act), anchor = anchor, at = at, size = {half_width, 0.045}, label = label})
+act_button :: proc(l: ^host.Touch_Layout, anchor: host.Touch_Anchor, at: [2]f32, r: f32, act: Touch_Act, label: string, glyph: host.Touch_Glyph) {
+	host.touch_add(l, {action = u8(act), anchor = anchor, at = at, size = {r, r}, label = label, glyph = glyph})
 }
 
-// The two buttons under the right thumb: the one pressed most, and beside it
-// the one that backs out.
+// The right thumb's pair on a screen of lists: confirm, above the one that
+// backs out.
 @(private = "file")
-main_pair :: proc(l: ^host.Touch_Layout, main: u16, main_label: string, other: u16, other_label: string) {
-	round(l, .Bottom_Right, {0.21, 0.23}, 0.115, main, main_label)
-	round(l, .Bottom_Right, {0.44, 0.13}, 0.075, other, other_label)
+ok_back :: proc(l: ^host.Touch_Layout) {
+	round(l, .Bottom_Right, {0.17, 0.18}, 0.1, button_of(.Cancel), "BACK", .Back)
+	round(l, .Bottom_Right, {0.17, 0.42}, 0.085, button_of(.Confirm), "OK", .Check)
 }
 
-// The camp menu's button, top right under the frame counter. On the field the
-// port gives it Start (camp_menu.odin).
+// The camp menu's button. On the field the port gives it Start
+// (camp_menu.odin).
 @(private = "file")
 menu_button :: proc() -> u16 {
 	menu := button_of(.Menu)
 	return menu & host.PAD_START == 0 ? host.PAD_START : menu
 }
 
-// The buttons a list reads beyond confirm and cancel: the face buttons the
-// layout leaves, the shoulders, Select and Start. Menus keep the PS1's width,
-// so on a long screen they keep to its free sides.
+// What to act on, under the right thumb, while there is anything.
 @(private = "file")
-list_buttons :: proc(l: ^host.Touch_Layout) {
-	l.move = .Cross
-	confirm, cancel := button_of(.Confirm), button_of(.Cancel)
-	round(l, .Bottom_Right, {0.17, 0.18}, 0.11, confirm, "OK")
-	round(l, .Bottom_Right, {0.17, 0.42}, 0.075, cancel, "BACK")
-	at := [2]f32{0.31, 0.42}
-	for b in ([]struct {
-			bit:   u16,
-			glyph: host.Touch_Glyph,
-		}{{host.PAD_SQUARE, .Square}, {host.PAD_TRIANGLE, .Triangle}, {host.PAD_CIRCLE, .Circle}, {host.PAD_CROSS, .Cross}}) {
-		if b.bit & (confirm | cancel) == 0 {
-			round(l, .Top_Right, at, 0.055, b.bit, "", b.glyph)
-			at.x -= 0.18
+act_on :: proc(l: ^host.Touch_Layout) {
+	label: string
+	glyph: host.Touch_Glyph
+	switch interaction() {
+	case .None:
+		return
+	case .Talk:
+		label, glyph = "TALK", .Talk
+	case .Check:
+		label, glyph = "CHECK", .Search
+	case .Act:
+		label, glyph = "ACT", .Check
+	case .Enter:
+		label, glyph = "ENTER", .Check
+	case .Look:
+		label, glyph = "LOOK", .Search
+	}
+	round(l, .Bottom_Right, {0.2, 0.22}, 0.12, button_of(.Confirm), label, glyph)
+}
+
+@(private = "file")
+party_size :: proc() -> (n: int) {
+	for i in u32(0) ..< PARTY_SLOT_COUNT {
+		if cpu.lbu(PARTY_SLOTS + i) != EMPTY_SLOT {
+			n += 1
 		}
 	}
-	pill(l, .Top_Right, {0.31, 0.17}, 0.075, host.PAD_L1, "L1")
-	pill(l, .Top_Right, {0.13, 0.17}, 0.075, host.PAD_R1, "R1")
-	pill(l, .Top_Right, {0.31, 0.28}, 0.075, host.PAD_L2, "L2")
-	pill(l, .Top_Right, {0.13, 0.28}, 0.075, host.PAD_R2, "R2")
-	pill(l, .Top_Left, {0.13, 0.17}, 0.095, host.PAD_SELECT, "SELECT")
-	pill(l, .Top_Left, {0.13, 0.29}, 0.095, host.PAD_START, "START")
+	return
+}
+
+// The buttons a menu reads beyond confirm and cancel: the shoulders turn its
+// pages and characters, the face buttons the layout leaves sort and look,
+// Select explains.
+@(private = "file")
+menu_buttons :: proc(l: ^host.Touch_Layout) {
+	l.swipe = true
+	ok_back(l)
+	round(l, .Bottom_Left, {0.12, 0.13}, 0.075, host.PAD_L1, "PREV", .Left)
+	round(l, .Bottom_Left, {0.30, 0.13}, 0.075, host.PAD_R1, "NEXT", .Right)
+	taken := button_of(.Confirm) | button_of(.Cancel)
+	n := 0
+	for b in ([]struct {
+			bit:   u16,
+			label: string,
+			glyph: host.Touch_Glyph,
+		}{{host.PAD_SQUARE, "SORT", .Sort}, {host.PAD_CIRCLE, "VIEW", .Eye}, {host.PAD_TRIANGLE, "ALT", .None}, {host.PAD_CROSS, "ALT", .None}, {host.PAD_SELECT, "HELP", .Search}}) {
+		if b.bit & taken == 0 {
+			// Two abreast, to stay clear of OK below.
+			round(l, .Top_Right, {n % 2 == 0 ? 0.31 : 0.12, 0.13 + 0.17 * f32(n / 2)}, 0.065, b.bit, b.label, b.glyph)
+			n += 1
+		}
+	}
 }
 
 @(private = "file")
@@ -364,61 +634,86 @@ layout_of :: proc(screen: Touch_Screen) -> Maybe(host.Touch_Layout) {
 	switch screen {
 	case .Pad:
 		return nil
+	case .Splash:
+		l.tap_bits = host.PAD_START | host.PAD_CROSS
+	case .Movie:
+		l.tap_bits = host.PAD_START
+	case .Title_Menu:
+	case .Slots:
+		round(&l, .Bottom_Right, {0.17, 0.18}, 0.1, button_of(.Cancel), "BACK", .Back)
+	case .Files:
+		l.swipe = true
+		ok_back(&l)
+	case .Name:
+		l.swipe = true
+		ok_back(&l)
+		round(&l, .Top_Right, {0.13, 0.17}, 0.075, host.PAD_START, "DONE", .Check)
 	case .Field:
 		l.move = .Stick
-		main_pair(&l, button_of(.Confirm), "TALK", button_of(.Action), "SKILL")
-		round(&l, .Bottom_Right, {0.33, 0.46}, 0.055, button_of(.Turn_L), "", .Left)
-		round(&l, .Bottom_Right, {0.13, 0.46}, 0.055, button_of(.Turn_R), "", .Right)
-		pill(&l, .Top_Right, {0.13, 0.17}, 0.095, menu_button(), "MENU")
+		act_on(&l)
+		round(&l, .Bottom_Right, {0.46, 0.13}, 0.085, button_of(.Action), "SKILL", icon = .Special)
+		round(&l, .Top_Right, {0.13, 0.17}, 0.075, menu_button(), "MENU", icon = .Item)
 		// Rank changes the walking order: who leads.
-		pill(&l, .Top_Right, {0.13, 0.29}, 0.095, button_of(.Rank_R), "SWAP")
-		if menu := button_of(.Menu); menu != menu_button() {
-			pill(&l, .Top_Right, {0.35, 0.17}, 0.095, menu, "GOAL")
+		if party_size() > 1 {
+			round(&l, .Top_Right, {0.31, 0.17}, 0.065, button_of(.Rank_R), "SWAP", icon = .Change)
 		}
 		if config.field_minimap {
 			host.touch_add(&l, {action = u8(Touch_Act.Map_Open), anchor = .Inset})
 		} else {
 			// Select brings the minimap back (minimap.odin).
-			pill(&l, .Top_Left, {0.12, 0.12}, 0.085, host.PAD_SELECT, "MAP")
+			round(&l, .Top_Left, {0.13, 0.13}, 0.075, host.PAD_SELECT, "MAP", .Search)
 		}
 	case .World:
 		l.move = .Stick
-		main_pair(&l, button_of(.Confirm), "ENTER", host.PAD_TRIANGLE, "CAMP")
-		round(&l, .Bottom_Right, {0.33, 0.46}, 0.055, host.PAD_L1, "L1")
-		round(&l, .Bottom_Right, {0.13, 0.46}, 0.055, host.PAD_R1, "R1")
-		round(&l, .Bottom_Right, {0.43, 0.35}, 0.055, host.PAD_CIRCLE, "", .Circle)
-		pill(&l, .Top_Right, {0.13, 0.17}, 0.095, menu_button(), "MENU")
-		pill(&l, .Top_Left, {0.12, 0.12}, 0.085, host.PAD_SELECT, "MAP")
+		act_on(&l)
+		// Under MENU: the game's signpost has the foot's right, and the
+		// stick's thumb its left.
+		round(&l, .Top_Right, {0.13, 0.37}, 0.075, host.PAD_TRIANGLE, "CAMP", icon = .Status)
+		round(&l, .Top_Right, {0.13, 0.17}, 0.075, menu_button(), "MENU", icon = .Item)
+		round(&l, .Top_Left, {0.13, 0.13}, 0.075, host.PAD_SELECT, "MAP", .Search)
+	case .Chart:
+		// The stick moves about it, and the shoulders jump from place to
+		// place. Confirm only travels, which Shift allows.
+		l.move = .Stick
+		if cpu.lbu(SHIFT_FLAGS) & 1 != 0 {
+			ok_back(&l)
+		} else {
+			round(&l, .Bottom_Right, {0.17, 0.18}, 0.1, button_of(.Cancel), "BACK", .Back)
+		}
+		round(&l, .Top_Left, {0.13, 0.13}, 0.075, host.PAD_L1, "PREV", .Left)
+		round(&l, .Top_Right, {0.13, 0.13}, 0.075, host.PAD_R1, "NEXT", .Right)
+	case .Skill:
+		l.tap_bits, l.swipe = button_of(.Confirm), true
+		round(&l, .Bottom_Right, {0.17, 0.18}, 0.1, button_of(.Cancel), "BACK", .Back)
 	case .Talk:
-		l.tap_bits = button_of(.Confirm)
-		main_pair(&l, button_of(.Confirm), "NEXT", button_of(.Cancel), "BACK")
-		// For a question the port does not tell from speech (offers_choice).
-		round(&l, .Bottom_Left, {0.13, 0.30}, 0.055, host.PAD_UP, "", .Up)
-		round(&l, .Bottom_Left, {0.13, 0.15}, 0.055, host.PAD_DOWN, "", .Down)
-		pill(&l, .Top_Right, {0.13, 0.17}, 0.095, host.PAD_START, "START")
+		// The swipe is for a question the port does not tell from speech
+		// (offers_choice).
+		l.tap_bits, l.swipe = button_of(.Confirm), true
+		act_button(&l, .Top_Right, {0.13, 0.13}, 0.065, .Hurry, "FAST", .Fast)
 	case .Choice:
-		l.move = .Cross
-		main_pair(&l, button_of(.Confirm), "OK", button_of(.Cancel), "BACK")
+		l.swipe = true
+		ok_back(&l)
 	case .Menu:
-		list_buttons(&l)
-	case .Title:
-		l.move = .Cross
-		main_pair(&l, button_of(.Confirm), "OK", button_of(.Cancel), "BACK")
-		pill(&l, .Bottom, {0, 0.07}, 0.095, host.PAD_START, "START")
-		pill(&l, .Top_Right, {0.31, 0.17}, 0.075, host.PAD_L1, "L1")
-		pill(&l, .Top_Right, {0.13, 0.17}, 0.075, host.PAD_R1, "R1")
-	case .Movie:
-		pill(&l, .Top_Right, {0.13, 0.17}, 0.095, host.PAD_START, "SKIP")
+		menu_buttons(&l)
 	case .Battle:
-		l.move = .Cross
-		main_pair(&l, button_of(.Confirm), "OK", button_of(.Cancel), "BACK")
-		round(&l, .Bottom_Right, {0.43, 0.35}, 0.062, host.PAD_SQUARE, "", .Square)
-		pill(&l, .Top_Right, {0.13, 0.17}, 0.095, host.PAD_R1, "MORE")
-		pill(&l, .Top_Right, {0.35, 0.17}, 0.095, host.PAD_SELECT, "COMBO")
-		pill(&l, .Top_Right, {0.13, 0.29}, 0.095, host.PAD_L1, "L1")
+		l.swipe = true
+		// While a round plays a tap confirms, for a timed hit, and nothing
+		// more is read.
+		if !party_chooses() {
+			break
+		}
+		round(&l, .Bottom_Right, {0.16, 0.17}, 0.095, button_of(.Cancel), "BACK", .Back)
+		if at_command_window() {
+			round(&l, .Bottom_Right, {0.40, 0.13}, 0.075, host.PAD_SQUARE, "INFO", .Search)
+			act_button(&l, .Top_Right, {0.13, 0.17}, 0.07, .More, ui.more ? "CLOSE" : "MORE", ui.more ? .Close : .Plus)
+			round(&l, .Top_Right, {0.30, 0.17}, 0.07, host.PAD_SELECT, "COMBO", icon = .Special)
+		}
 	case .Map:
-		pill(&l, .Top_Right, {0.13, 0.17}, 0.095, 0, "CLOSE", .Map_Close)
-		pill(&l, .Top_Right, {0.13, 0.29}, 0.095, 0, "HIDE", .Map_Hide)
+		l.pan = true
+		act_button(&l, .Top_Right, {0.13, 0.17}, 0.075, .Map_Close, "CLOSE", .Close)
+		act_button(&l, .Top_Right, {0.13, 0.35}, 0.065, .Map_Hide, "HIDE", .Eye)
+		act_button(&l, .Bottom_Right, {0.17, 0.38}, 0.085, .Map_In, "", .Plus)
+		act_button(&l, .Bottom_Right, {0.17, 0.17}, 0.085, .Map_Out, "", .Minus)
 	}
 	return l
 }
