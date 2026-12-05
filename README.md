@@ -146,6 +146,22 @@ The port changes into that directory, so it finds `disc/` and the cue by
 relative name exactly as on the desktop. Settings and saves live beside the
 disc, in the same external files directory.
 
+The game is played with an on-screen pad: the d-pad under the left thumb,
+the face buttons under the right, L1, L2, R1 and R2 in the top corners,
+Select and Start at the bottom. Away from the buttons the picture itself
+takes touches: drag it to turn the field camera, and tap a spot on a field
+map to walk there (touching the pad ends the walk). Setting > Screen has the
+pad's opacity and an FPS counter.
+
+The picture fills the phone's screen by showing more of the scene to each
+side (`[window] widescreen`, on by default there); menus, movies and painted
+backdrops keep the PS1's width. A bof4.ini already on the phone keeps its own
+setting: switch it in the camp menu under Setting > Extras > Look. The wider
+picture costs speed, as the phone draws it on its CPU. Disc loads and long
+black screens are run ahead without sound, as a phone cannot keep sound whole
+through them (Setting > Extras > Pace > Skip black plays black screens in
+real time instead).
+
 Needs the Android SDK with an NDK (`ANDROID_HOME`, or
 `~/Library/Android/sdk`; `ODIN_ANDROID_NDK` picks a specific one), cmake,
 and a gradle. Odin's Android target only links shared objects
