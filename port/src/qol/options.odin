@@ -88,15 +88,25 @@ Option :: struct {
 	apply:        proc(),
 	// Whether the value now set waits for a restart; nil: never.
 	restart:      proc() -> bool,
+	// Desktop-only: hidden where the option means nothing (Android's picture
+	// is the activity's own surface, not a window to open or scale).
+	desktop:      bool,
+	// A phone's only: the on-screen pad's and what goes with it.
+	mobile:       bool,
 }
 
 // Most options on one page.
 @(private)
 OPTIONS_PAGE_MAX :: 10
 
+// The least an on-screen pad shows: a pad that cannot be seen cannot be used
+// to bring it back.
+@(private)
+MIN_PAD_OPACITY :: 0.1
+
 // Options in all; checked against the table as it is built.
 @(private)
-OPTION_COUNT :: 70
+OPTION_COUNT :: 72
 
 @(private)
 options: [OPTION_COUNT]Option
@@ -150,8 +160,9 @@ options_init :: proc() {
 		{page = .Look, section = "window", key = "widescreen", label = "Widescreen", help = "Show the field wider than the console's", value = &config.window.widescreen, apply = apply_window},
 		{page = .Look, section = "text", key = "subtitles", label = "Subtitles", help = "English lines in the opening movie", value = &config.text_subtitles},
 		{page = .Look, section = "text", key = "descriptions", label = "Gear text", help = "Gear descriptions show hidden effects", value = &config.text_descriptions},
-		{page = .Display, section = "window", key = "fullscreen", label = "Fullscreen", help = "Fill the screen (F11 also toggles)", value = &config.window.fullscreen, apply = apply_window},
-		{page = .Display, section = "window", key = "scale", label = "Scale", help = "Fit, or whole multiples of 640x480", value = &config.window.scale, apply = apply_window},
+		// Phone-only rows sit at the page's start, which desktop drops.
+		{page = .Display, section = "window", key = "pad_opacity", label = "Pad alpha", help = "How solid the on-screen pad is", value = &config.window_pad_opacity, lo = MIN_PAD_OPACITY, hi = 1, step = 0.1, format = "%.0f%%", percent = true, apply = apply_overlay, mobile = true},
+		{page = .Display, section = "window", key = "show_fps", label = "Show FPS", help = "Frames reaching the screen a second", value = &config.window_show_fps, apply = apply_overlay, mobile = true},
 		{page = .Display, section = "window", key = "detail", label = "Detail", help = "Draw the scene at 1, 2 or 4x resolution", value = &config.window.detail, apply = apply_window},
 		{page = .Display, section = "window", key = "filter", label = "Filter", help = "Sharp pixels, or smoothed", value = &config.window.filter, apply = apply_window},
 		{page = .Display, section = "window", key = "pause_unfocused", label = "Auto pause", help = "Pause while another window is active", value = &config.window.pause_unfocused, apply = apply_window},
@@ -160,6 +171,10 @@ options_init :: proc() {
 		{page = .Display, section = "window", key = "smooth_effects", label = "Soft FX", help = "Soften see-through effect textures", value = &config.window_smooth_effects, apply = apply_effects},
 		{page = .Display, section = "window", key = "smooth_textures", label = "Soft texels", help = "Smooth texel edges of the world and people", value = &config.window_smooth_textures, apply = apply_effects},
 		{page = .Display, section = "window", key = "bloom_effects", label = "Glow FX", help = "Light around glowing effects", value = &config.window_bloom_effects, apply = apply_effects},
+		// Desktop-only rows sit at the page's end (options_on counts from the
+		// front, and Android drops this tail).
+		{page = .Display, section = "window", key = "fullscreen", label = "Fullscreen", help = "Fill the screen (F11 also toggles)", value = &config.window.fullscreen, apply = apply_window, desktop = true},
+		{page = .Display, section = "window", key = "scale", label = "Scale", help = "Fit, or whole multiples of 640x480", value = &config.window.scale, apply = apply_window, desktop = true},
 		{page = .Options, section = "audio", key = "latency_ms", label = "Latency", help = "Lower answers sooner; raise if crackly", value = &config.audio_latency_ms, lo = core.AUDIO_LATENCY_MIN, hi = core.AUDIO_LATENCY_MAX, step = 10, format = "%.0f ms", apply = apply_audio},
 		{page = .Options, section = "text", key = "instant", label = "Instant", help = "Show each page of a message at once", value = &config.text_instant},
 		{page = .Options, section = "text", key = "hold_to_advance", label = "Hold msg", help = "Holding confirm turns the pages", value = &config.text_hold_to_advance},
@@ -198,8 +213,22 @@ options_on :: proc(page: Options_Page) -> (first, count: int) {
 			count += 1
 		}
 	}
-	// The Options page is the game's scrolling Options screen, not a list.
-	assert(first >= 0, "options page empty")
+	// Rows for one platform only sit at the Display page's ends, the phone's
+	// at its start and the desktop's at its end, and the other leaves them
+	// off. On Android the activity already owns the surface, and desktop
+	// integer scaling cannot preserve the phone view.
+	if page == .Display {
+		if ODIN_PLATFORM_SUBTARGET == .Android {
+			for count > 0 && options[first + count - 1].desktop {
+				count -= 1
+			}
+		} else {
+			for count > 0 && options[first].mobile {
+				first, count = first + 1, count - 1
+			}
+		}
+	}
+	assert(count > 0, "options page has no supported options")
 	assert(page == .Options || count <= OPTIONS_PAGE_MAX, "options page too long")
 	return first, count
 }
@@ -328,6 +357,13 @@ apply_window :: proc() {
 	if !host.window_apply(config.window) {
 		host.osd_toast("Display change failed")
 	}
+}
+
+// What the host draws over the picture.
+@(private)
+apply_overlay :: proc() {
+	host.show_fps = config.window_show_fps
+	host.pad_opacity = f32(config.window_pad_opacity)
 }
 
 @(private = "file")

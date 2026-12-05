@@ -1463,7 +1463,7 @@ cancel_button :: proc() -> u16 {
 	return host.PAD_TRIANGLE
 }
 
-@(private = "file")
+@(private)
 has_control :: proc() -> bool {
 	if cpu.lw(SLOT_ENGINE) != FLD_MAIN_ID || cpu.lhu(GAME_MODE) != MODE_FIELD {
 		return false
@@ -1488,8 +1488,9 @@ steer :: proc(degrees: f64) {
 
 // One vblank of walking to tile (x, z): true on arrival. The way is the
 // shortest over the grid's open tiles, recomputed each vblank, so NPCs
-// pushing the leader aside do not matter.
-@(private = "file")
+// pushing the leader aside do not matter. The autopilot's, and a tap's
+// (tap_walk.odin).
+@(private)
 walk :: proc(x, z: i32) -> bool {
 	if !has_control() {
 		auto.why = "no control"
@@ -1555,7 +1556,7 @@ walk :: proc(x, z: i32) -> bool {
 	if step != auto.heading {
 		auto.heading, auto.heading_t = step, 0
 	} else if auto.heading_t > WALK_BLOCKED_T && auto.n_blocked < WALK_BLOCKED_MAX {
-		fmt.eprintfln("autoplay: step %d,%d to %d,%d blocked, going around", cx, cz, tx, tz)
+		fmt.eprintfln("walk: step %d,%d to %d,%d blocked, going around", cx, cz, tx, tz)
 		auto.blocked[auto.n_blocked] = step
 		auto.n_blocked += 1
 		auto.heading_t = 0
@@ -1680,6 +1681,20 @@ step_allowed :: proc(a, b: u8) -> bool {
 		return false
 	}
 	return true
+}
+
+// Whether there is a way for the walk from tile `from` to tile `to`.
+@(private)
+walk_reaches :: proc(g: Grid, to, from: [2]i32) -> bool {
+	if g.w > GRID_MAX || g.h > GRID_MAX || !inside(g, from.x, from.y) {
+		return false
+	}
+	auto.goal = to
+	if !open(g, to.x, to.y) {
+		return false
+	}
+	distances(g, to.x, to.y)
+	return auto.dist[from.y * g.w + from.x] != max(u16)
 }
 
 // Fill auto.dist with each tile's steps to (x, z) over open tiles, 4-way.

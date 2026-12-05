@@ -512,7 +512,7 @@ build_view :: proc(yaw_frac: f64, frac: [VIEW_FIELD_COUNT]f64, step: bool) {
 	if tp.t == 0 {
 		kept_write(&tp.h, CAM_H, h)
 		kept_write(&tp.near, CAM_NEAR, near)
-		kept_write(&tp.radii, CAM_TILE_RADII, radii)
+		kept_write(&tp.radii, CAM_TILE_RADII, wide_radii(radii))
 		cpu.host_camera = false
 		tp.view()
 		render.see_through.on = false
@@ -554,6 +554,17 @@ build_view :: proc(yaw_frac: f64, frac: [VIEW_FIELD_COUNT]f64, step: bool) {
 	cpu.sw(CAM_DISTANCE, distance)
 	cpu.sh(CAM_TARGET + 2, height)
 	set_see_through()
+}
+
+// The fixed view's tile window grown as a wide picture is (cpu.host_wide), up
+// to what its row list holds: the game's is cut to its own screen. The placed
+// models' sight test is set from the same words, so it grows with it.
+@(private = "file")
+wide_radii :: proc(radii: u32) -> u32 {
+	grow :: proc(r: u32) -> u32 {
+		return max(r, min(r * (160 + cpu.host_wide) / 160, TP_TILE_RADIUS))
+	}
+	return grow(radii & 0xffff) | grow(radii >> 16) << 16
 }
 
 // Hand the GTE the way from the view just built to the one unrounded values

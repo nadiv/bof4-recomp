@@ -547,7 +547,7 @@ set_height :: proc(pos: u32) {
 @(private = "file")
 STEP_RISE :: 0x10000
 
-@(private = "file")
+@(private)
 ground_height :: proc(pos: u32) -> i32 {
 	c := &cpu.state
 	c.r[4], c.r[5] = pos, cpu.lbu(pos + POS_LAYER)

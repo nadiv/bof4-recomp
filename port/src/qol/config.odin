@@ -13,9 +13,10 @@
 //   detail = 2             ; draw the scene at 1, 2 or 4 times the PS1's
 //                          ; resolution
 //   pause_unfocused = true ; pause while another window has focus
-//   widescreen = false     ; show the field wider than the console's (16:9),
-//                          ; from the columns the game draws beside the
-//                          ; display area; menus and text boxes stay 4:3
+//   widescreen = false     ; fill a screen wider than 4:3 with more of the
+//                          ; scene on each side, nothing stretched; menus,
+//                          ; text boxes, movies and painted backdrops keep
+//                          ; their width. On by default on Android
 //   smooth_motion = false  ; draw an in-between picture for each repeated
 //                          ; frame (30 fps logic shown at 60): field maps
 //                          ; and battles redraw the scene, other screens
@@ -33,6 +34,10 @@
 //                          ; leader goes soft, at detail 2 and 4
 //   color_grade = false    ; third-person field: each map's colour grade
 //   vignette = false       ; third-person field: darkened corners
+//   show_fps = false       ; the frames reaching the screen a second, shown at
+//                          ; the top
+//   pad_opacity = 1.0      ; how solid the on-screen pad is, 0.1 to 1
+//                          ; (Android)
 //
 //   [audio]
 //   latency_ms = 50        ; from a sound being mixed to the speakers, 20..250
@@ -214,6 +219,9 @@ Config :: struct {
 	window_smooth_effects: bool,
 	window_smooth_textures: bool,
 	window_bloom_effects:  bool,
+	window_show_fps:       bool,
+	// A phone's on-screen pad: how opaque, 1 as drawn.
+	window_pad_opacity:    f64,
 	window_depth_of_field: bool,
 	window_color_grade:    bool,
 	window_vignette:       bool,
@@ -279,8 +287,10 @@ Config :: struct {
 }
 
 config := Config {
-	window                 = {pause_unfocused = true, widescreen = false, detail = .X2},
+	// A phone's screen is far wider than 4:3: fill it.
+	window                 = {pause_unfocused = true, widescreen = ODIN_PLATFORM_SUBTARGET == .Android, detail = .X2},
 	window_hardware        = true,
+	window_pad_opacity     = 1,
 	audio_latency_ms       = 50,
 	disc_instant_loading   = true,
 	disc_skip_black        = true,
@@ -379,6 +389,7 @@ init :: proc() -> bool {
 	render.vignette = config.window_vignette
 	host.skip_black = config.disc_skip_black
 	core.audio_apply(config.audio_latency_ms)
+	apply_overlay()
 	bios.pad_set_rumble(1)
 	host.mouse_drag = config.camera_mouse
 	return host.window_apply(config.window) && encounter_init() && text_init() && camera_init() && movement_init() && save_init() && tracker_init() && popup_init() && learning_init() && combo_menu_init() && guard_init() && rewards_init() && damage_init() && ai_init() && ko_loss_init() && status_init() && victory_init() && quick_battle_init() && shake_init() && warp_init() && menu_draw_init() && button_text_init() && identify_init() && balance_init() && camp_menu_init() && setting_menu_init() && map_geometry_init() && collision_init() && sections_init() && fade_init() && inbetween_init() && interiors_init() && map_mods_init() && map_editor_init() && mouse_menus_init() && dengeki_init() && restored_init() && teacher_init() && descriptions_init() && npc_swap_init() && cinematics_init() && autoplay_init()
@@ -403,6 +414,7 @@ vblank :: proc() {
 	balance_vblank()
 	autoplay_vblank()
 	interiors_vblank()
+	tap_walk_vblank()
 	pressed := panel_vblank()
 	journal_select(pressed)
 	combos_select(pressed)
@@ -444,6 +456,10 @@ apply_setting :: proc(section, key, value: string) -> bool {
 		return parse_controller_custom(value)
 	case section == "window" && key == "smooth_motion":
 		return parse_bool(value, &config.window_smooth_motion)
+	case section == "window" && key == "show_fps":
+		return parse_bool(value, &config.window_show_fps)
+	case section == "window" && key == "pad_opacity":
+		return parse_range(value, MIN_PAD_OPACITY, 1, &config.window_pad_opacity)
 	case section == "window" && key == "hardware":
 		return parse_bool(value, &config.window_hardware)
 	case section == "window" && key == "smooth_effects":

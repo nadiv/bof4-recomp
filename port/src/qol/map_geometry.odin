@@ -813,14 +813,15 @@ tile_uv :: proc(d: ^Quad_Draw, t: ^Map_Tile) {
 @(private = "file")
 quad_may_show :: proc(sxy: [4]u32, sz: [4]i32) -> bool {
 	behind, left, right, above, below := 0, 0, 0, 0, 0
+	wide := i32(cpu.host_wide)
 	for s, i in sxy {
 		if sz[i] == 0 {
 			behind += 1
 			continue
 		}
 		x, y := i32(i16(u16(s))), i32(i16(u16(s >> 16)))
-		left += int(x < -16)
-		right += int(x >= 336)
+		left += int(x < -16 - wide)
+		right += int(x >= 336 + wide)
 		above += int(y < -16)
 		below += int(y >= 256)
 	}
@@ -838,10 +839,11 @@ quad_may_show :: proc(sxy: [4]u32, sz: [4]i32) -> bool {
 world_may_show :: proc(at: [4][3]f32) -> bool {
 	h, of := scene.world_lens()
 	near, left, right, above, below := 0, 0, 0, 0, 0
+	wide := f32(cpu.host_wide)
 	for c in at {
 		near += int(c.z < scene.WORLD_NEAR)
-		left += int(h * c.x + (of.x + 16) * c.z < 0)
-		right += int(h * c.x + (of.x - 336) * c.z >= 0)
+		left += int(h * c.x + (of.x + 16 + wide) * c.z < 0)
+		right += int(h * c.x + (of.x - 336 - wide) * c.z >= 0)
 		above += int(h * c.y + (of.y + 16) * c.z < 0)
 		below += int(h * c.y + (of.y - 256) * c.z >= 0)
 	}
@@ -895,8 +897,13 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 	}
 
 	if !d.unculled {
-		on := false
+		// A wide picture shows past the screen the game tests: a corner there
+		// passes the quad as well, as at the recompiled patch points.
+		on := cpu.host_wide_shows(sxy)
 		for s, i in sxy {
+			if on {
+				break
+			}
 			at := q.bounds + 0x38 * u32(i)
 			spend(at, at + 0x18)
 			if u16(s) + 16 >= 352 {

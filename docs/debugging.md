@@ -12,6 +12,7 @@ instance at a time: two share the memory card files.
 | `BOF4_CONFIG=<file>` | config file instead of `bof4.ini` |
 | `BOF4_MCD=<file>`, `BOF4_MCD2=<file>` | memory card images for slots 1 and 2 |
 | `BOF4_DEVICE=keyboard\|ps\|xbox\|switch` | fix the button prompt family |
+| `BOF4_WIDE=<columns>` | with `[window] widescreen`, draw this many columns on each side of the PS1's 320 (up to 128, a multiple of 4) whatever the window's shape; a headless run, whose window is 4:3, needs it for a wide picture |
 | `BOF4_FAST=1` | run unpaced (as fast as the host can) |
 | `BOF4_NATIVE_FILE=<file>` | run the game's functions as machine code from this file instead of the recompiled Odin; build it by adding `native_arch` (`x64_sysv`, `x64_win` or `arm64`) and `native_out` (the file) to `tools/recomp.tsv` and running `tools/bof4tools setup`. The file is generated from the game: keep it out of git. `BOF4_NATIVE=0` keeps the Odin functions |
 | `BOF4_OSD_PANEL=<n>` | start with the debug panel shown on page n |
@@ -51,6 +52,17 @@ Scripted input without a recording (all lists are comma-separated):
 | `BOF4_POKE` | `<present>:<hex addr>:<hex byte>` store a byte into RAM |
 | `BOF4_DRAG` | `<present>:<x>[/<y>][:<presents>]` camera drag |
 | `BOF4_POINT` | `<present>:<x>/<y>` move the mouse pointer to display pixel (x, y) (mouse menus) |
+| `BOF4_TAP` | `<present>:<x>/<y>` tap the screen at display pixel (x, y), negative or past 320 for the widescreen columns: on a field map the leader walks to the tile there (`BOF4_TRACE=game` logs `tap walk: ...`) |
+
+An Android app has no shell to set variables from. It reads them from
+`env.txt` in its files directory instead, one `NAME=value` a line (`#`
+starts a comment line); standard error goes nowhere there, so send a trace to
+a file:
+
+```sh
+printf 'BOF4_TRACE=perf\nBOF4_TRACE_FILE=trace.log\n' > env.txt
+adb push env.txt /sdcard/Android/data/dev.bankor.bof4/files/
+```
 
 ## Dumps
 
