@@ -53,6 +53,8 @@ Scripted input without a recording (all lists are comma-separated):
 | `BOF4_DRAG` | `<present>:<x>[/<y>][:<presents>]` camera drag |
 | `BOF4_POINT` | `<present>:<x>/<y>` move the mouse pointer to display pixel (x, y) (mouse menus) |
 | `BOF4_TAP` | `<present>:<x>/<y>` tap the screen at display pixel (x, y), negative or past 320 for the widescreen columns: on a field map the leader walks to the tile there (`BOF4_TRACE=game` logs `tap walk: ...`) |
+| `BOF4_TOUCH_UI` | `<w>x<h>` show a phone's touch buttons on the desktop, in a window of that size (one value, not a list) |
+| `BOF4_FINGER` | `<from>-<to>:<x>/<y>[><x2>/<y2>]` put a finger down at present `from`, move it and lift it at `to`, at fractions of the window; needs `BOF4_TOUCH_UI` (`BOF4_TRACE=game` logs `touch: ...`) |
 
 An Android app has no shell to set variables from. It reads them from
 `env.txt` in its files directory instead, one `NAME=value` a line (`#`

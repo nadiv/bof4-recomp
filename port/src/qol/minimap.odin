@@ -4,10 +4,11 @@
 // camera faces, and an N on the rim marks north (-z, world direction 0).
 // Select toggles it on the field and the choice is saved as [field] minimap.
 //
-// It is host drawing (psx OSD inset), not game graphics. Each vblank it
-// samples the leader's layer of the grid (see free_move.odin and the exe's
-// lookup 0x801537f0): floor, walls, exits and stairs, plus NPC dots and the
-// leader's arrow. It shows when the game would show the compass (HUD_SHOWN
+// It is host drawing (psx OSD inset), not game graphics. It samples the
+// leader's layer of the grid (see free_move.odin and the exe's lookup
+// 0x801537f0): floor, walls, exits and stairs, plus NPC dots and the
+// leader's arrow. It is painted again when the camera, the leader or an NPC
+// moves, and now and then for a grid the story changed. It shows when the game would show the compass (HUD_SHOWN
 // set, HUD not slid away) and the objective box and OSD panel are down,
 // fading in and out over FADE_VBLANKS, and dims with a screen fade
 // (fade.odin) as the game's own graphics under it do.
@@ -81,12 +82,19 @@ Grid :: struct {
 // Vblanks the minimap takes to fade in or out.
 @(private = "file")
 FADE_VBLANKS :: 15
+// Vblanks a painted map stands before it is painted again with nothing seen
+// to move: doors and story flags change the grid itself.
+@(private = "file")
+REPAINT_VBLANKS :: 30
 
 @(private = "file")
 minimap: struct {
 	select_held: bool,
 	// How far shown, 0..1, before the screen fade.
 	shown:       f32,
+	// What the inset was painted from (painted_from), and when.
+	painted:     u64,
+	painted_at:  u64,
 }
 
 // host.pad_hook's part, for Select on the field: a press while the player has
@@ -119,8 +127,40 @@ minimap_vblank :: proc() {
 		return
 	}
 	host.osd_inset_at = AT
+	from := painted_from()
+	if from == minimap.painted && cpu.vblanks() - minimap.painted_at < REPAINT_VBLANKS {
+		return
+	}
+	minimap.painted, minimap.painted_at = from, cpu.vblanks()
 	paint()
 	host.osd_inset_changed()
+}
+
+// A digest of what moves on the map: the camera, the leader and the NPCs.
+@(private = "file")
+painted_from :: proc() -> (h: u64) {
+	h = 0xcbf29ce484222325
+	mix :: proc(h: ^u64, v: u32) {
+		h^ = (h^ ~ u64(v)) * 0x100000001b3
+	}
+	object :: proc(h: ^u64, at: u32) {
+		for i in u32(0) ..< 4 {
+			mix(h, cpu.lw(at + OBJ_POS + 4 * i))
+		}
+	}
+	mix(&h, cpu.lw(MAP_BLOCK))
+	mix(&h, cpu.lbu(MAP_SECTION))
+	mix(&h, cpu.lhu(CAMERA_YAW))
+	mix(&h, cpu.lbu(leader_obj() + OBJ_DIRECTION))
+	object(&h, leader_obj())
+	for i in u32(0) ..< NPC_COUNT {
+		npc := NPCS + i * NPC_SIZE
+		if cpu.lbu(npc) != 0 {
+			mix(&h, i)
+			object(&h, npc)
+		}
+	}
+	return
 }
 
 @(private)
@@ -243,27 +283,37 @@ paint :: proc() {
 	lx := f64(i32(cpu.lw(pos))) / 0x10000
 	lz := f64(i32(cpu.lw(pos + 8))) / 0x10000
 	r := f64(SIZE) / 2
+	// Screen right is world angle yaw + 90, screen up is yaw, with angle a
+	// pointing at (sin a, -cos a) in (x, z): the cells a pixel to the right
+	// moves by.
+	sx, sz := cos / PX_PER_CELL, sin / PX_PER_CELL
+	// core:math's floor is a procedure of bit work, too slow a pixel.
+	cell :: #force_inline proc(v: f64) -> i32 {
+		i := i32(v)
+		return v < f64(i) ? i - 1 : i
+	}
 
 	for v in 0 ..< SIZE {
+		du, dv := 0.5 - r, f64(v) + 0.5 - r
+		wx := lx + 0.5 + du * sx - dv * sz
+		wz := lz + 0.5 + du * sz + dv * sx
 		for u in 0 ..< SIZE {
-			du, dv := f64(u) + 0.5 - r, f64(v) + 0.5 - r
-			d := math.sqrt(du * du + dv * dv)
+			d2 := du * du + dv * dv
 			colour: u32
 			switch {
-			case d > r:
+			case d2 > r * r:
 				colour = 0
-			case d > r - RIM:
+			case d2 > (r - RIM) * (r - RIM):
 				colour = COL_RIM
 			case !ok:
 				colour = COL_WALL
 			case:
-				// Screen right is world angle yaw + 90, screen up is yaw,
-				// with angle a pointing at (sin a, -cos a) in (x, z).
-				wx := lx + (du * cos - dv * sin) / PX_PER_CELL
-				wz := lz + (du * sin + dv * cos) / PX_PER_CELL
-				colour = attr_colour(attr_at(g, i32(math.floor(wx + 0.5)), i32(math.floor(wz + 0.5))))
+				colour = attr_colour(attr_at(g, cell(wx), cell(wz)))
 			}
 			pix[v * SIZE + u] = colour
+			du += 1
+			wx += sx
+			wz += sz
 		}
 	}
 
@@ -314,15 +364,15 @@ arrow :: proc(pix: []u32, x, y, angle: f64, colour: u32) {
 	for py in int(y - LEN) ..= int(y + LEN) {
 		for px in int(x - LEN) ..= int(x + LEN) {
 			p := [2]f64{f64(px) + 0.5, f64(py) + 0.5}
-			if px >= 0 && py >= 0 && px < SIZE && py < SIZE && inside(p, tip, left, right) {
+			if px >= 0 && py >= 0 && px < SIZE && py < SIZE && in_triangle(p, tip, left, right) {
 				pix[py * SIZE + px] = colour
 			}
 		}
 	}
 }
 
-@(private = "file")
-inside :: proc(p, a, b, c: [2]f64) -> bool {
+@(private)
+in_triangle :: proc(p, a, b, c: [2]f64) -> bool {
 	side :: proc(p, a, b: [2]f64) -> f64 {
 		return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
 	}
