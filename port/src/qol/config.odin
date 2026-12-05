@@ -35,9 +35,11 @@
 //   color_grade = false    ; third-person field: each map's colour grade
 //   vignette = false       ; third-person field: darkened corners
 //   show_fps = false       ; the frames reaching the screen a second, shown at
-//                          ; the top
+//                          ; the top right
 //   pad_opacity = 1.0      ; how solid the on-screen pad is, 0.1 to 1
 //                          ; (Android)
+//   classic_pad = false    ; the PS1 pad on a phone, in place of the
+//                          ; buttons each screen takes (Android)
 //
 //   [audio]
 //   latency_ms = 50        ; from a sound being mixed to the speakers, 20..250
@@ -222,6 +224,8 @@ Config :: struct {
 	window_show_fps:       bool,
 	// A phone's on-screen pad: how opaque, 1 as drawn.
 	window_pad_opacity:    f64,
+	// The PS1 pad on a phone, in place of the screen's own buttons.
+	window_classic_pad:    bool,
 	window_depth_of_field: bool,
 	window_color_grade:    bool,
 	window_vignette:       bool,
@@ -392,7 +396,7 @@ init :: proc() -> bool {
 	apply_overlay()
 	bios.pad_set_rumble(1)
 	host.mouse_drag = config.camera_mouse
-	return host.window_apply(config.window) && encounter_init() && text_init() && camera_init() && movement_init() && save_init() && tracker_init() && popup_init() && learning_init() && combo_menu_init() && guard_init() && rewards_init() && damage_init() && ai_init() && ko_loss_init() && status_init() && victory_init() && quick_battle_init() && shake_init() && warp_init() && menu_draw_init() && button_text_init() && identify_init() && balance_init() && camp_menu_init() && setting_menu_init() && map_geometry_init() && collision_init() && sections_init() && fade_init() && inbetween_init() && interiors_init() && map_mods_init() && map_editor_init() && mouse_menus_init() && dengeki_init() && restored_init() && teacher_init() && descriptions_init() && npc_swap_init() && cinematics_init() && autoplay_init()
+	return host.window_apply(config.window) && encounter_init() && text_init() && camera_init() && movement_init() && save_init() && tracker_init() && popup_init() && learning_init() && combo_menu_init() && guard_init() && rewards_init() && damage_init() && ai_init() && ko_loss_init() && status_init() && victory_init() && quick_battle_init() && shake_init() && warp_init() && menu_draw_init() && button_text_init() && identify_init() && balance_init() && camp_menu_init() && setting_menu_init() && map_geometry_init() && collision_init() && sections_init() && fade_init() && inbetween_init() && wide_sky_init() && interiors_init() && map_mods_init() && map_editor_init() && mouse_menus_init() && touch_ui_init() && dengeki_init() && restored_init() && teacher_init() && descriptions_init() && npc_swap_init() && cinematics_init() && idle_init() && autoplay_init()
 }
 
 // Follow the game's state once per emulated vblank.
@@ -414,6 +418,7 @@ vblank :: proc() {
 	balance_vblank()
 	autoplay_vblank()
 	interiors_vblank()
+	touch_ui_vblank()
 	tap_walk_vblank()
 	pressed := panel_vblank()
 	journal_select(pressed)
@@ -460,6 +465,8 @@ apply_setting :: proc(section, key, value: string) -> bool {
 		return parse_bool(value, &config.window_show_fps)
 	case section == "window" && key == "pad_opacity":
 		return parse_range(value, MIN_PAD_OPACITY, 1, &config.window_pad_opacity)
+	case section == "window" && key == "classic_pad":
+		return parse_bool(value, &config.window_classic_pad)
 	case section == "window" && key == "hardware":
 		return parse_bool(value, &config.window_hardware)
 	case section == "window" && key == "smooth_effects":

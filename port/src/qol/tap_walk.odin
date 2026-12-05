@@ -1,5 +1,5 @@
 // Walking to where the screen is tapped (host.tap_take: a phone's picture, or
-// BOF4_TAP): on a field map, to the tile whose place on screen is nearest the
+// BOF4_TAP), or to a tile tapped on the large map (map_view.odin): on a field map, to the tile whose place on screen is nearest the
 // tap, by the autopilot's way over the collision grid (autoplay.odin walk).
 // The pad, a menu, a talk, a battle or another map ends the walk.
 //
@@ -82,6 +82,10 @@ place_now :: proc() -> [2]u32 {
 // game's thread, as finding the ground calls the game.
 @(private)
 tap_walk_tick :: proc() {
+	// A menu's or the large map's tap is theirs to take (touch_ui.odin).
+	if touch_ui_takes_taps() {
+		return
+	}
 	tap, ok := host.tap_take()
 	if !ok {
 		return
