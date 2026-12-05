@@ -10,14 +10,13 @@ A native port of Breath of Fire IV (PS1, US release SLUS-01324), made by
 statically recompiling the game's MIPS code to Odin. It contains no game code
 or data: the disc image is needed to build it, and stays local.
 
-## Toolchain, pinned
+## Toolchain
 
-- **Odin `dev-2026-10`.** Not a newer release. `dev-2026-12` removes
-  `compress.Context_Memory_Input`, which `recomp` and `ps2` use, and the build
-  fails. Homebrew's `odin` is currently a newer release and does not build this
-  port; install the pinned release from
-  <https://github.com/odin-lang/Odin/releases/tag/dev-2026-10> and put it first
-  on `PATH`.
+- **Odin `dev-2026-12` or newer.** Homebrew's `odin` builds this port. The
+  port was pinned to `dev-2026-10` until `dev-2026-12` removed
+  `compress.Context_Memory_Input` and `ini.load_map_from_path`'s third return;
+  both are migrated (see the README). Releases are at
+  <https://github.com/odin-lang/Odin/releases>.
 - **SDL2** (`brew install sdl2` on macOS, the system package on Linux).
 - About 10 GB of RAM to build the port.
 
