@@ -97,6 +97,13 @@ tap_walk_tick :: proc() {
 	tap_walk = {on = true, goal = goal, place = place_now()}
 }
 
+// Walk to `tile` of the leader's layer.
+@(private)
+tap_walk_to :: proc(tile: [2]i32) {
+	tap_walk_stop("tapped again")
+	tap_walk = {on = true, goal = tile, place = place_now()}
+}
+
 // One vblank of the walk under way.
 @(private)
 tap_walk_vblank :: proc() {
