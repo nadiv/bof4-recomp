@@ -84,6 +84,8 @@ INPUT_ORDER :: 31 // the member of each committed slot
 INPUT_CURSORS :: 36 // u16 per character: the spell cursor kept
 @(private = "file")
 MENU_STEP :: 2
+@(private)
+CHARGE :: 4 // the command cursor on Charge, Escape the next
 @(private = "file")
 MENU_CHOSEN :: 4
 @(private = "file")
@@ -509,6 +511,26 @@ enemy_standing :: proc(e: int) -> bool {
 at_command_menu :: proc() -> bool {
 	actor := i8(cpu.lbu(BATTLE_STATE + INPUT_ACTOR))
 	return cpu.lhu(GAME_MODE) == MODE_BATTLE && cpu.lw(SLOT_ENGINE) == COMMAND_ID && cpu.lbu(BATTLE_STATE + INPUT_PHASE) == 1 && cpu.lbu(BATTLE_STATE + INPUT_STEP) == 0 && cpu.lbu(BATTLE_STATE + INPUT_MENU) == MENU_STEP && cpu.lbu(MENU_BUSY) == 0 && actor >= 0 && actor < PARTY_COUNT
+}
+
+// Whether the party is choosing its commands, so a battle reads more than a
+// confirm.
+@(private)
+party_chooses :: proc() -> bool {
+	return cpu.lhu(GAME_MODE) == MODE_BATTLE && cpu.lw(SLOT_ENGINE) == COMMAND_ID && cpu.lbu(BATTLE_STATE + INPUT_PHASE) == 1
+}
+
+// Whether the command window waits, on its main page or its second.
+@(private)
+at_command_window :: proc() -> bool {
+	return party_chooses() && cpu.lbu(BATTLE_STATE + INPUT_STEP) == 0 && (cpu.lbu(BATTLE_STATE + INPUT_MENU) == MENU_STEP || at_second_page())
+}
+
+// Whether its second page is out, the cursor on Charge or Escape.
+@(private)
+at_second_page :: proc() -> bool {
+	cursor := cpu.lbu(BATTLE_STATE + INPUT_COMMAND)
+	return party_chooses() && cpu.lbu(BATTLE_STATE + INPUT_MENU) == MENU_STEP + 1 && (cursor == CHARGE || cursor == CHARGE + 1)
 }
 
 // Every combo with the choosing member in it, castable now.
