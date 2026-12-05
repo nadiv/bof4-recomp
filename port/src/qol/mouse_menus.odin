@@ -16,7 +16,9 @@
 // not follow the pointer.
 //
 // A tap on a phone's screen (touch_ui.odin) seeks the bar to the row tapped
-// the same way, and confirms it once there.
+// the same way, and confirms it once there. A bar as narrow as a letter is a
+// cell of a grid (the name entry): it is sought along its row too, Left or
+// Right first.
 //
 // The pointer comes from host.pointer_take (display pixels, the game's screen
 // coordinates; recorded and replayed like pad input). Steps are counted in
@@ -38,6 +40,12 @@ BARS :: 8
 // Pixels either side of a bar that still count as its column.
 @(private = "file")
 COLUMN_SLACK :: 8
+// A bar this wide or less is a grid's cell, and the pixels either side of it
+// that are still its own.
+@(private = "file")
+CELL_W :: 24
+@(private = "file")
+CELL_SLACK :: 2
 // A frame older than this many vblanks has no menu on screen.
 @(private = "file")
 BAR_STALE :: 4
@@ -124,7 +132,8 @@ last_bars :: proc() -> Bar_Set {
 	return set
 }
 
-// The bar whose column holds the pointer, nearest it vertically.
+// The bar whose column holds the pointer, nearest it vertically; or with none,
+// the nearest grid cell.
 @(private = "file")
 pointed_bar :: proc(set: Bar_Set, p: [2]f32) -> (bar: Bar, ok: bool) #optional_ok {
 	set := set
@@ -137,7 +146,62 @@ pointed_bar :: proc(set: Bar_Set, p: [2]f32) -> (bar: Bar, ok: bool) #optional_o
 			best, bar, ok = d, b, true
 		}
 	}
+	if ok {
+		return
+	}
+	for b in set.bars[:set.n] {
+		if b.w > CELL_W {
+			continue
+		}
+		if d := abs(p.y - f32(b.y) - f32(b.h) / 2) + abs(p.x - f32(b.x) - f32(b.w) / 2); d < best {
+			best, bar, ok = d, b, true
+		}
+	}
 	return
+}
+
+// The direction from `bar` to the pointer, 0 once it is on it.
+@(private = "file")
+toward :: proc(bar: Bar, p: [2]f32) -> u16 {
+	if bar.w <= CELL_W {
+		if p.x < f32(bar.x - CELL_SLACK) {
+			return host.PAD_LEFT
+		}
+		if p.x >= f32(bar.x + bar.w + CELL_SLACK) {
+			return host.PAD_RIGHT
+		}
+	}
+	if p.y < f32(bar.y) {
+		return host.PAD_UP
+	}
+	return p.y >= f32(bar.y + bar.h) ? host.PAD_DOWN : 0
+}
+
+// Whether a step of `dir` took the bar that way.
+@(private = "file")
+went :: proc(dir: u16, from, to: Bar) -> bool {
+	switch dir {
+	case host.PAD_UP:
+		return to.y < from.y
+	case host.PAD_DOWN:
+		return to.y > from.y
+	case host.PAD_LEFT:
+		return to.x < from.x
+	}
+	return to.x > from.x
+}
+
+@(private = "file")
+back :: proc(dir: u16) -> u16 {
+	switch dir {
+	case host.PAD_UP:
+		return host.PAD_DOWN
+	case host.PAD_DOWN:
+		return host.PAD_UP
+	case host.PAD_LEFT:
+		return host.PAD_RIGHT
+	}
+	return host.PAD_LEFT
 }
 
 @(private = "file")
@@ -222,22 +286,15 @@ mouse_menus_step :: proc(held: u16) -> u16 {
 		}
 		// The bar moved: on to the next step unless it went the wrong way or
 		// past the pointer.
-		went_down := bar.y > m.from.y
-		if went_down != (m.step == host.PAD_DOWN) {
+		if !went(m.step, m.from, bar) {
 			seek_end()
 			return held
 		}
 		m.step, m.step_at = 0, now
 	}
-	dir: u16
-	switch y := m.pointer.y; {
-	case y < f32(bar.y):
-		dir = host.PAD_UP
-	case y >= f32(bar.y + bar.h):
-		dir = host.PAD_DOWN
-	}
+	dir := toward(bar, m.pointer)
 	// Arrived, or passed the pointer (it sits between two rows).
-	if dir == 0 || (m.dir != 0 && dir != m.dir) {
+	if dir == 0 || (m.dir != 0 && dir == back(m.dir)) {
 		m.confirm ||= m.tapped && dir == 0
 		seek_end()
 		return held
@@ -246,7 +303,7 @@ mouse_menus_step :: proc(held: u16) -> u16 {
 		return held
 	}
 	if .Game in core.trace.active {
-		core.tracef(.Game, "mouse menus: bar %v, pointer %v, step %s", bar, m.pointer, dir == host.PAD_UP ? "up" : "down")
+		core.tracef(.Game, "mouse menus: bar %v, pointer %v, step %04x", bar, m.pointer, dir)
 	}
 	m.dir, m.step, m.from, m.step_at = dir, dir, bar, now
 	return held | dir
