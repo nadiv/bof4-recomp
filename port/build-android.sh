@@ -73,12 +73,16 @@ cp "$sdl_src/android-project/app/src/main/java/org/libsdl/app/"*.java \
 # almost no optimization, and a recompiled game that runs the clip, the SPU
 # mixer and the software rasterizer on a phone's cores is unusable without
 # it (135% CPU at detail 1 against 12% optimized).
+#
+# -use-separate-modules, as the desktop builds have it: optimized as one unit
+# the recompiled game takes more memory than a 16 GB Mac can page out, and
+# the compiler is killed.
 lib="$android/app/src/main/jniLibs/arm64-v8a"
 mkdir -p "$lib"
 echo "== building the port for android-arm64"
 odin build "$here/src" -out:"$lib/libbof4.so" -build-mode:shared \
 	-target:linux_arm64 -subtarget:android -no-entry-point \
-	-o:"${BOF4_OPT:-speed}" \
+	-use-separate-modules -o:"${BOF4_OPT:-speed}" \
 	-collection:ps="${PS_RECOMP:-$root/ps-recomp}" \
 	-define:ENV_PREFIX=BOF4_ \
 	-extra-linker-flags:"-L$sdl_build"

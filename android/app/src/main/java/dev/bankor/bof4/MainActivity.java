@@ -14,6 +14,7 @@ package dev.bankor.bof4;
 import org.libsdl.app.SDLActivity;
 
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import java.io.File;
@@ -31,9 +32,24 @@ public class MainActivity extends SDLActivity {
 		return new String[] {"SDL2", "bof4"};
 	}
 
+	// SDL picks the orientation from the window's width over height, but the
+	// port's window is made headless (hidden, 2:1) before the surface exists,
+	// so that read lands portrait. The game is a PS1 game: landscape, always.
+	@Override
+	public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+		setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+	}
+
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+
+		// The picture takes the whole screen, beside the camera notch too:
+		// held sideways that is a short edge, otherwise left as a black band.
+		WindowManager.LayoutParams window = getWindow().getAttributes();
+		window.layoutInDisplayCutoutMode =
+			WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+		getWindow().setAttributes(window);
 
 		// SDL_AndroidGetExternalStoragePath(), which the native side uses, is
 		// getExternalFilesDir(null). The extracted disc goes in "disc" there.

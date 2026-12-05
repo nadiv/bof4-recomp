@@ -13,6 +13,12 @@
 		android:allowBackup="true"
 		android:hardwareAccelerated="true">
 
+		<!-- Any entry will do: SDL asks Java for the app's environment on every
+		     hint it reads until Java hands it one, and an app with no meta-data
+		     has none to hand, so each read was a call into Java and the package
+		     manager, several a frame. -->
+		<meta-data android:name="SDL_ENV.SDL_MANIFEST_ENV" android:value="1" />
+
 		<activity
 			android:name=".MainActivity"
 			android:exported="true"

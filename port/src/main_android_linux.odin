@@ -18,6 +18,7 @@ package main
 import "core:c"
 import "core:fmt"
 import "core:os"
+import "core:strings"
 import "base:runtime"
 
 import "core:sys/android"
@@ -25,6 +26,10 @@ import sdl "vendor:sdl2"
 
 DISC_SUB :: "disc"
 CUE :: "Breath of Fire IV.cue"
+// An app has no shell to set the port's settings (BOF4_TRACE and the rest)
+// from, so they may be written in this file in the files directory, one
+// NAME=value a line; a line starting with '#' is a comment.
+ENV_FILE :: "env.txt"
 
 // Android has no console: stderr goes nowhere unless the runtime is told to
 // send it to logcat, and this build does not use Odin's native app glue (SDL
@@ -70,10 +75,32 @@ android_start :: proc "contextless" () -> bool {
 		log_line(fmt.tprintf("cannot enter %v: %v", dir, err))
 		return false
 	}
+	env_file_load()
 	log_line("running the game")
 	if !game_run(DISC_SUB, CUE) {
 		log_line(fmt.tprintf("the game did not start: is the disc copied into %v?", dir))
 		return false
 	}
 	return true
+}
+
+// Set the environment ENV_FILE holds, if there is one.
+env_file_load :: proc() {
+	data, err := os.read_entire_file(ENV_FILE, context.temp_allocator)
+	if err != nil {
+		return
+	}
+	text := string(data)
+	for line in strings.split_lines_iterator(&text) {
+		entry := strings.trim_space(line)
+		if entry == "" || entry[0] == '#' {
+			continue
+		}
+		name, sep, value := strings.partition(entry, "=")
+		if sep == "" || os.set_env(strings.trim_space(name), strings.trim_space(value)) != nil {
+			log_line(fmt.tprintf("%v: bad line %v", ENV_FILE, entry))
+			continue
+		}
+		log_line(fmt.tprintf("%v: %v", ENV_FILE, entry))
+	}
 }
