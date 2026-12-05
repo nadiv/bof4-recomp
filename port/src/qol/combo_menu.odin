@@ -505,7 +505,7 @@ enemy_standing :: proc(e: int) -> bool {
 }
 
 // The command menu is up for a member, waiting on a button.
-@(private = "file")
+@(private)
 at_command_menu :: proc() -> bool {
 	actor := i8(cpu.lbu(BATTLE_STATE + INPUT_ACTOR))
 	return cpu.lhu(GAME_MODE) == MODE_BATTLE && cpu.lw(SLOT_ENGINE) == COMMAND_ID && cpu.lbu(BATTLE_STATE + INPUT_PHASE) == 1 && cpu.lbu(BATTLE_STATE + INPUT_STEP) == 0 && cpu.lbu(BATTLE_STATE + INPUT_MENU) == MENU_STEP && cpu.lbu(MENU_BUSY) == 0 && actor >= 0 && actor < PARTY_COUNT

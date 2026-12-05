@@ -56,7 +56,7 @@ speed_follow_mode :: proc() {
 	host.set_speed(speed)
 }
 
-@(private = "file")
+@(private)
 minigame_resident :: proc() -> bool {
 	games := MINIGAMES
 	for g in games {

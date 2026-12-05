@@ -15,6 +15,9 @@
 // click picks the row pointed at. Battle menus draw their own cursors and do
 // not follow the pointer.
 //
+// A tap on a phone's screen (touch_ui.odin) seeks the bar to the row tapped
+// the same way, and confirms it once there.
+//
 // The pointer comes from host.pointer_take (display pixels, the game's screen
 // coordinates; recorded and replayed like pad input). Steps are counted in
 // vblanks and wait for the bar to move, so they keep pace with the game at
@@ -81,6 +84,8 @@ mouse_menus: struct {
 	step_at:     u64,
 	// Confirm pressed during the seek, given on arrival.
 	confirm:     bool,
+	// The seek is a tap's: arriving confirms.
+	tapped:      bool,
 }
 
 @(private)
@@ -121,7 +126,7 @@ last_bars :: proc() -> Bar_Set {
 
 // The bar whose column holds the pointer, nearest it vertically.
 @(private = "file")
-pointed_bar :: proc(set: Bar_Set, p: [2]f32) -> (bar: Bar, ok: bool) {
+pointed_bar :: proc(set: Bar_Set, p: [2]f32) -> (bar: Bar, ok: bool) #optional_ok {
 	set := set
 	best := f32(1e9)
 	for b in set.bars[:set.n] {
@@ -142,9 +147,25 @@ seek_end :: proc() {
 		core.tracef(.Game, "mouse menus: seek to %v ends (confirm %v)", m.pointer, m.confirm)
 	}
 	if m.confirm {
-		host.press_for(host.PAD_CROSS, host.TAP_HOLD)
+		host.press_for(m.tapped ? button_of(.Confirm) : host.PAD_CROSS, host.TAP_HOLD)
 	}
-	m.seeking, m.step, m.confirm = false, 0, false
+	m.seeking, m.step, m.confirm, m.tapped = false, 0, false, false
+}
+
+// A menu's list is on screen.
+@(private)
+menu_bar_up :: proc() -> bool {
+	return last_bars().n > 0
+}
+
+// Choose the row tapped at display pixel `p`; false when it is off every
+// list's column.
+@(private)
+mouse_menus_tap :: proc(p: [2]f32) -> bool {
+	pointed_bar(last_bars(), p) or_return
+	m := &mouse_menus
+	m.pointer, m.seeking, m.step, m.dir, m.confirm, m.tapped = p, true, 0, 0, false, true
+	return true
 }
 
 // host.pad_hook: start a seek when the pointer moves, then step the bar
@@ -160,7 +181,7 @@ mouse_menus_pad :: proc(held: u16) -> u16 {
 mouse_menus_step :: proc(held: u16) -> u16 {
 	m := &mouse_menus
 	pos, moved := host.pointer_take()
-	if !config.mouse_menus {
+	if !config.mouse_menus && !m.tapped {
 		m.seeking = false
 		return held
 	}
@@ -217,6 +238,7 @@ mouse_menus_step :: proc(held: u16) -> u16 {
 	}
 	// Arrived, or passed the pointer (it sits between two rows).
 	if dir == 0 || (m.dir != 0 && dir != m.dir) {
+		m.confirm ||= m.tapped && dir == 0
 		seek_end()
 		return held
 	}
