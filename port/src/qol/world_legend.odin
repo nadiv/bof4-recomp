@@ -10,12 +10,18 @@
 // The "□ ··Menu" legend shows the port's menu button, Start (see
 // camp_menu.odin), on every device.
 //
+// On a touch screen the legend box at the lower left is left out: its buttons
+// are on the screen (touch_ui.odin).
+//
 // A slot is drawn over only while it holds the game's legend (recognised by
 // a hash of its texels) or what was last written there, so the page's other
 // uses are left alone.
 package qol
 
+import "core:fmt"
 import "core:strings"
+
+import cpu "ps:psx/cpu"
 import host "ps:psx/host"
 import render "ps:psx/render"
 
@@ -98,6 +104,41 @@ legend: struct {
 	game:    [len(SLOTS)]bool,
 	// written[i] has been put in VRAM.
 	active:  [len(SLOTS)]bool,
+}
+
+// (x, y, sprite, layer): one of the world map's own sprites, in its overlay.
+// The legend box and its rows lie left of BOX_RIGHT and below BOX_TOP.
+@(private = "file")
+WORLD_SPRITE :: 0x800f8c70
+@(private = "file")
+SPRITE_SLOT :: 0x800f8800
+@(private = "file")
+SPRITE_OVERLAY :: 0x22a
+@(private = "file")
+BOX_RIGHT :: 96
+@(private = "file")
+BOX_TOP :: 160
+
+@(private = "file")
+world_sprite: cpu.Func_Proc
+
+@(private)
+world_legend_init :: proc() -> bool {
+	ok: bool
+	world_sprite, ok = cpu.hook_overlay(WORLD_SPRITE, SPRITE_SLOT, SPRITE_OVERLAY, world_sprite_draw)
+	if !ok {
+		fmt.eprintln("qol: world map sprite function not found")
+	}
+	return ok
+}
+
+@(private = "file")
+world_sprite_draw :: proc() {
+	x, y := i32(i16(cpu.state.r[4])), i32(i16(cpu.state.r[5]))
+	if host.touch_ui && !config.window_classic_pad && x < BOX_RIGHT && y >= BOX_TOP {
+		return
+	}
+	world_sprite()
 }
 
 // Redraw the legend slots for the device in use.
