@@ -155,6 +155,7 @@ compass_task :: proc() {
 @(private = "file")
 field_tick :: proc() {
 	camera.field()
+	tap_walk_tick()
 	now := cpu.vblanks()
 	gap := now - camera.last_tick
 	camera.last_tick = now
