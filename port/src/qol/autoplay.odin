@@ -1479,7 +1479,7 @@ on_world_map :: proc() -> bool {
 }
 
 // Push the left stick toward world angle `degrees`.
-@(private = "file")
+@(private)
 steer :: proc(degrees: f64) {
 	yaw := f64(cpu.lhu(CAMERA_YAW)) * 360.0 / 4096
 	a := math.to_radians(degrees - yaw)
