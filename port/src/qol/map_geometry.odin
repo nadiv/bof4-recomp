@@ -71,6 +71,19 @@ SC_DEPTH_BASE :: 0x72 // u16
 SC_BUDGET :: 0x76 // u16, packets allowed
 @(private = "file")
 SC_PACKET_WRAP :: 0x80 // u32, where packets continue after PACKET_WRAP
+// s16 x, z: the tile window's centre from the half of CAM_TARGET, 256 a cell,
+// as the window's routine (0x8014330c) last set it. The scratchpad's copy of
+// the centre is the models' by the time tiles draw.
+@(private = "file")
+WINDOW_OFFSET :: 0x80138200
+@(private = "file")
+SC_WINDOW_MODE :: 0x8d // u8, how the window lies, from the camera's yaw
+@(private = "file")
+WINDOW_DIAGONAL :: 1
+@(private = "file")
+WINDOW_TURNED :: 2
+@(private = "file")
+SCREEN_W :: 320
 @(private = "file")
 SC_RUN_COUNT :: 0x90 // u16, runs in TILE_RUN_LIST
 @(private = "file")
@@ -506,6 +519,9 @@ Quad_Draw :: struct {
 	far:         bool,
 	both_sides:  bool,
 	colour_cost: u64, // cycles of the pass's own colour and texel code, spent once the quad has a packet
+	// A tile the wide picture's window added on the camera's side
+	// (window_added): it stays off the 4:3 picture.
+	added:       bool,
 }
 
 // The drawing state as the scratchpad holds it.
@@ -587,6 +603,7 @@ tiles_draw_native :: proc() {
 	runs := i16(sc_u16(SC_RUN_COUNT))
 	refs, polys := sc_u32(SC_REFS), sc_u32(SC_POLYS)
 	visits := sc_u16(SC_VISITS)
+	window := tile_window()
 
 	// Pass 1: the heightfield quads.
 	events()
@@ -612,6 +629,7 @@ tiles_draw_native :: proc() {
 				}
 				spend(0x80143a04, 0x80143a28)
 				t := (^Map_Tile)(ram_ptr(tile_at))
+				d.added = window_added(window, i32(run.x) + i32(run.count - n), i32(run.z))
 				if t.flags & TILE_GROUND != 0 {
 					spend(0x80143a2c, 0x80143acc)
 					xs := [4]u16{x, x + 256, x, x + 256}
@@ -670,6 +688,7 @@ tiles_draw_native :: proc() {
 				}
 				spend(0x801448b4, 0x801448d8)
 				raw := (^[4]u8)(ram_ptr(tile_at))^
+				d.added = window_added(window, i32(run.x) + i32(run.count - n), i32(run.z))
 				count: i16
 				if raw[0] & TILE_GROUND != 0 {
 					spend(0x801448dc, 0x801448f8)
@@ -740,6 +759,81 @@ tiles_draw_native :: proc() {
 	sc_w32(SC_RUN, run_at)
 	sc_w32(SC_POLY, poly_at)
 	quad_draw_end(&d)
+}
+
+// A wide picture grows the fixed view's tile window (third_person's
+// wide_radii). What that adds on the camera's side of the window's centre may
+// stand in front of the scene the game frames: the near wall of the crater
+// Nina climbs into covered its floor. Such a tile is drawn only to fill the
+// wide picture: beside the 4:3 one as it lies, across that one's edge behind
+// everything where its middle is beside it, and otherwise not at all.
+@(private = "file")
+Tile_Window :: struct {
+	grown:   bool,
+	x, z:    i32, // the centre, in cells
+	r, s:    i32, // the game's own radii, as the window's rows take them
+	mode:    u8,
+	forward: [2]i32, // the view's way across the ground, x and z
+}
+
+@(private = "file")
+tile_window :: proc() -> (w: Tile_Window) {
+	// The third-person camera has its own window, and a map check holds the
+	// native drawing to the game's.
+	if cpu.host_wide == 0 || cpu.host_camera || map_geometry.check {
+		return
+	}
+	radii := game_tile_radii()
+	r, s := i32(u16(radii)), i32(u16(radii >> 16))
+	mode := cpu.scratch[SC_WINDOW_MODE]
+	// A view along the grid's axes takes a rectangle of the radii over root 2,
+	// turned a quarter in two of its ways.
+	if mode & WINDOW_DIAGONAL == 0 {
+		r, s = (r * 181 + 128) >> 8, (s * 181 + 128) >> 8
+		if mode & WINDOW_TURNED != 0 {
+			r, s = s, r
+		}
+	}
+	return {
+		grown = true,
+		x = window_cell(0),
+		z = window_cell(1),
+		r = r,
+		s = s,
+		mode = mode,
+		forward = {i32(i16(cpu.lhu(CAM_MATRIX + 12))), i32(i16(cpu.lhu(CAM_MATRIX + 16)))},
+	}
+}
+
+// The window centre's cell along x (axis 0) or z (1), as the game rounds it.
+@(private = "file")
+window_cell :: proc(axis: u32) -> i32 {
+	target := i32(i16(cpu.lhu(CAM_TARGET + axis * 4)))
+	offset := i32(i16(cpu.lhu(WINDOW_OFFSET + axis * 2)))
+	return ((target >> 1) + offset + 128) >> 8
+}
+
+// Whether the tile at cell (x, z) is the wide window's own, on the camera's
+// side of the centre.
+@(private = "file")
+window_added :: proc(w: Tile_Window, x, z: i32) -> bool {
+	if !w.grown {
+		return false
+	}
+	dx, dz := x - w.x, z - w.z
+	in_rows := dz > -w.r && dz <= w.r
+	if w.mode & WINDOW_DIAGONAL == 0 {
+		if in_rows && abs(dx) <= w.s {
+			return false
+		}
+	} else {
+		// A diagonal view's window is a diamond of radius r, its sides cut at s.
+		side := w.mode & WINDOW_TURNED != 0 ? dx - dz : dx + dz
+		if in_rows && abs(dx) <= w.r - abs(dz) && abs(side) <= w.s {
+			return false
+		}
+	}
+	return dx * w.forward.x + dz * w.forward.y < 0
 }
 
 // Corner colour word to 8-bit components.
@@ -917,6 +1011,22 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 		}
 		if !on {
 			return .Culled
+		}
+		if d.added {
+			lo, hi := max(i32), min(i32)
+			for s, i in sxy {
+				if sz[i] == 0 {
+					return .Culled
+				}
+				x := i32(i16(u16(s)))
+				lo, hi = min(lo, x), max(hi, x)
+			}
+			if lo < SCREEN_W && hi > 0 { // some of it on the 4:3 picture
+				if lo + hi >= 0 && lo + hi <= 2 * SCREEN_W {
+					return .Culled // most of it
+				}
+				d.far = true
+			}
 		}
 	} else if !(world ? world_may_show(at) : quad_may_show(sxy, sz)) {
 		return .Culled
