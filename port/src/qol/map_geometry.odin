@@ -520,7 +520,9 @@ Quad_Draw :: struct {
 	both_sides:  bool,
 	colour_cost: u64, // cycles of the pass's own colour and texel code, spent once the quad has a packet
 	// A tile the wide picture's window added on the camera's side
-	// (window_added): it only fills what is left empty beside the 4:3 picture.
+	// (window_added): drawn behind everything and in the margins only (its
+	// packets carry scene.MARGIN_TAG), so it fills what is left empty beside
+	// the 4:3 picture and never touches the picture itself.
 	added:       bool,
 }
 
@@ -765,8 +767,8 @@ tiles_draw_native :: proc() {
 // wide_radii). What that adds on the camera's side of the window's centre may
 // stand in front of the scene the game frames: the near wall of the crater
 // Nina climbs into covered its floor. Such a tile only fills what the game's
-// own leave empty beside that picture: it is drawn behind everything, and not
-// at all when its middle lies on the 4:3 picture.
+// own leave empty beside that picture: it is drawn behind everything, and only
+// in the margins (scene.MARGIN_TAG), never on the 4:3 picture.
 @(private = "file")
 Tile_Window :: struct {
 	grown:   bool,
@@ -1021,8 +1023,8 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 				x := i32(i16(u16(s)))
 				lo, hi = min(lo, x), max(hi, x)
 			}
-			if lo + hi >= 0 && lo + hi <= 2 * SCREEN_W {
-				return .Culled // its middle is on the 4:3 picture
+			if lo >= 0 && hi <= SCREEN_W {
+				return .Culled // wholly on the 4:3 picture: nothing for the margins
 			}
 			d.far = true
 		}
@@ -1160,6 +1162,9 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 		cpu.w32(at + 4, sxy[i])
 		cpu.w16(at + 8, d.uv[i])
 	}
+	if d.added {
+		cpu.w8(p + scene.MARGIN_TAG_GT4, scene.MARGIN_TAG)
+	}
 	switch {
 	case d.depth_mode == 0:
 		spend(0x8014448c + l, 0x801444e8 + l)
@@ -1244,6 +1249,9 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 			cpu.w32(at, u32(g) | u32(g) << 8 | u32(g) << 16 | u32(d.tail[i]) << 24)
 		}
 		cpu.w32(at + 4, sxy[i])
+	}
+	if d.added {
+		cpu.w8(p + 8 + scene.MARGIN_TAG_G4, scene.MARGIN_TAG)
 	}
 	if world {
 		scene.world_quad_add(p + 8, at)
