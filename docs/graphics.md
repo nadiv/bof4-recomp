@@ -345,6 +345,18 @@ console's from the wide buffer's margins, in real frames and passes alike,
 and in a pass takes the rest from it too, so it is no such read. BOF4's
 see-through dragon (map 040d) draws itself with one.
 
+A frame buffer drawn over itself (ps-recomp `wide_feed`) is carried into the
+margins too, out to the picture's far edge. The encounter swirl is one: each
+step it draws two quads reading the frame buffer (15-bit pages at x 0 and 128)
+with the corners turned about the centre, 0 to 26 columns off their own place
+over its 126 steps. A quad counts as the buffer over itself within 32 columns
+of its place (`FEEDBACK_SLACK`) and as at the console's edge within 4
+(`FEEDBACK_EDGE`); the quad out to the far edge moves its texture page right
+when `u` would run past the page's 256 columns. Before, the swirl's last 35
+columns on the right kept the field's last picture, and its margins froze
+after about 8 steps. Checked on map 0414 with `fight start` (autoplay), the
+swirl from present 3348 to 3610.
+
 The GL target (since removed) kept up to 9 GPU copies of VRAM (`gl_vram_use`),
 each with its own shadow; the rest of this paragraph describes it. A door pass swaps in its
 room's VRAM and names it (`vram_world`), and checkpoint restore names the

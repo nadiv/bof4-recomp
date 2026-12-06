@@ -26,7 +26,8 @@ up, fix or open up what it already does.
   the GPU (Vulkan 1.3, default) or the CPU, in true colour with no dither.
 - Widescreen: more of the scene to each side on a wider screen; the camp
   menu's and the memory card screens' ornamental backdrop is mirrored out to
-  fill it, and the circle wipe and the world map's edge shading grow with it.
+  fill it, and the circle wipe, the encounter swirl and the world map's edge
+  shading grow with it.
 - Smooth motion: an in-between picture for every repeated frame, so the
   30 fps game shows at 60/120/240 Hz (field and battle redraw the scene with
   blended matrices; other screens blend their prims).
