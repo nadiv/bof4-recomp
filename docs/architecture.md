@@ -173,7 +173,8 @@ it saves RAM and VRAM (`psx/checkpoint.odin`), blends the camera (its view
 scale too, which Nina's flight pulls back with) and object positions part of
 the way (with P vblanks per game frame, the k'th repeat k/P of the way),
 re-runs the game's draw code, then restores everything. During that pass
-`io.events_frozen` is true.
+`io.events_frozen` is true, and a pending interrupt waits for the pass to end:
+a pass drawn at a repeat's present starts with the vblank pending.
 
 When the passes run: each game frame records its poses into a small ring of
 notes, and the frame's send queues the in-between pictures for the vblanks
