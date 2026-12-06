@@ -341,6 +341,19 @@ ahead (walking a little off-centre into a doorway: Sarai 0204's door, from x
 its cell's middle at walking speed, so it slips past the corner as the grid
 step would.
 
+A diagonal between two wall corners cannot be slid along per axis, yet the
+grid's step takes it: `PASSABLE` lets a diagonal cut across the side cells
+when they are the wall variant 0x11 (not 0x10) and the ground meets. Such
+gaps join the pockets of the cliff road on map 0414.0 (a log laid over a drop:
+21,27 to 20,28, then 18,28 to 17,27; the side cells 20,27, 21,28 and 17,28,
+18,27 are 0x11). A leader that has not moved for two game frames with a
+direction held, and for which one of `CHOOSE_STEP`'s tries (the direction, then
+one notch each way) is a diagonal `PASSABLE` allows from its cell, is snapped
+to the cell and left to `CHOOSE_STEP`, as for an exit (`squeezes`). Checked by
+`BOF4_WARP=0414.0:21,27` and the stick pushed SW then W: the grid's own
+walking reaches 19,29 then 16,26, and so does free walking now (before it
+stayed on 21,27).
+
 ## Exits
 
 Exit lists: `[[[0x80116be8]] + 4 * section]` points at the current section's

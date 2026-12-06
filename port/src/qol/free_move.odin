@@ -199,6 +199,10 @@ free: struct {
 	check:   [3]i32,
 	bound:   bool,
 	exit_check: cpu.Func_Proc, // the game's EXIT_CHECK
+	// Where the leader stood at the last frame a direction was held, and the
+	// frames it has stood there since.
+	last:  Cell,
+	still: int,
 }
 
 @(private)
@@ -225,6 +229,35 @@ exit_check :: proc() {
 @(private = "file")
 Cell :: [2]i32 // x, z
 
+// Game frames a held direction may go nowhere before a diagonal gap is tried.
+@(private = "file")
+STUCK_FRAMES :: 2
+
+// A diagonal step the grid takes but the leader's square cannot slide: the way
+// between two wall corners, such as a log laid over a drop (the cliff road of
+// map 0414). Called for a leader that has not moved for STUCK_FRAMES with a
+// direction held. True when, among the steps CHOOSE_STEP would try for it (the
+// direction, then the two beside it), a diagonal is one PASSABLE allows from the
+// leader's cell: its side cells are wall variants a step may cut across, not
+// walls.
+@(private = "file")
+squeezes :: proc(obj: u32, x, z: i32, degrees: f64) -> bool {
+	held := u32(i32(math.round(degrees / 45))) & 7
+	from := Cell{cell_of(x), cell_of(z)}
+	for i in u32(0) ..< 3 {
+		direction := (held + cpu.lbu(STEP_TRIES + i)) & 7
+		if direction & 1 == 0 {
+			continue
+		}
+		dz := i32(i8(cpu.lbu(DIRECTION_DELTA + 2 * direction)))
+		dx := i32(i8(cpu.lbu(DIRECTION_DELTA + 2 * direction + 1)))
+		if passable(obj, from, from + Cell{dx, dz}) {
+			return true
+		}
+	}
+	return false
+}
+
 // Runs STAND for the leader in free mode; `stand` is the original.
 @(private)
 free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
@@ -249,6 +282,19 @@ free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
 		// The engine takes the step from the cell, as on the grid.
 		set_xz(pos, cell_origin(x), cell_origin(z))
 		free.moving = false
+		return
+	}
+	if ok {
+		free.still = Cell{x, z} == free.last ? free.still + 1 : 0
+		free.last = {x, z}
+	} else {
+		free.still = 0
+	}
+	if free.still >= STUCK_FRAMES && squeezes(obj, x, z, degrees) {
+		// The engine takes the diagonal from the cell, as on the grid.
+		set_xz(pos, cell_origin(x), cell_origin(z))
+		free.moving = false
+		free.still = 0
 		return
 	}
 	cpu.sb(obj + OBJ_SUBSTATE, SUBSTATE_STAND)
