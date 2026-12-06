@@ -184,9 +184,11 @@ the PS1's shape, their sides filled out from the picture. A bof4.ini already
 on the phone keeps its own setting: switch it in the camp menu under Setting
 > Extras > Look. The wider picture costs speed, as the phone draws it on its
 CPU; smooth motion rests while the phone falls behind, so the sound stays
-whole. Disc loads and long black screens are run ahead without sound, as a
-phone cannot keep sound whole through them (Setting > Extras > Pace > Skip
-black plays black screens in real time instead).
+whole. Disc loads and black screens are run ahead only while nothing is
+playing: a stretch with sound in it keeps real time, so the music is not
+dropped and does not return seconds on (Setting > Extras > Pace > Keep sound
+turns that off, to run ahead through music too; Skip black off plays black
+screens in real time).
 
 Needs the Android SDK with an NDK (`ANDROID_HOME`, or
 `~/Library/Android/sdk`; `ODIN_ANDROID_NDK` picks a specific one), cmake,

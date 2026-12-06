@@ -163,6 +163,10 @@ up, fix or open up what it already does.
 - Instant loading: the game runs at full speed while the disc reads behind a
   still picture.
 - Skip black: full speed while the screen is all black.
+- Keep sound: neither of the two runs ahead while sound has played in the
+  last half second, since the music goes on in game time and would be
+  dropped and come back seconds on (after a battle's victory music, after the
+  crater jump). Silent stretches are still run through.
 - Movies and streamed audio keep their normal pace.
 
 ## Debug and modding aids *(not game features)*

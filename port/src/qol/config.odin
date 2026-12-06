@@ -48,6 +48,9 @@
 //   instant_loading = true ; run at full host speed while the disc loads
 //                          ; behind a still picture
 //   skip_black = true      ; run at full host speed while the screen is black
+//   keep_sound = true      ; but not while sound plays: a hurried load or
+//                          ; black screen would drop the music, which
+//                          ; comes back seconds on
 //
 //   [field]
 //   encounter_rate = 1.0   ; random battle frequency, 0 = none, 2 = double
@@ -232,6 +235,7 @@ Config :: struct {
 	audio_latency_ms:      int,
 	disc_instant_loading:  bool,
 	disc_skip_black:       bool,
+	disc_keep_sound:       bool,
 	encounter_rate:        f64,
 	field_minimap:         bool,
 	field_instant_doors:   bool,
@@ -298,6 +302,7 @@ config := Config {
 	audio_latency_ms       = 50,
 	disc_instant_loading   = true,
 	disc_skip_black        = true,
+	disc_keep_sound        = true,
 	encounter_rate         = 1,
 	field_minimap          = true,
 	field_instant_doors    = true,
@@ -392,6 +397,7 @@ init :: proc() -> bool {
 	render.depth_of_field = config.window_depth_of_field
 	render.vignette = config.window_vignette
 	host.skip_black = config.disc_skip_black
+	host.keep_sound = config.disc_keep_sound
 	core.audio_apply(config.audio_latency_ms)
 	apply_overlay()
 	bios.pad_set_rumble(1)
@@ -489,6 +495,8 @@ apply_setting :: proc(section, key, value: string) -> bool {
 		return parse_bool(value, &config.disc_instant_loading)
 	case section == "disc" && key == "skip_black":
 		return parse_bool(value, &config.disc_skip_black)
+	case section == "disc" && key == "keep_sound":
+		return parse_bool(value, &config.disc_keep_sound)
 	case section == "field" && key == "encounter_rate":
 		return parse_range(value, 0, MAX_RATE, &config.encounter_rate)
 	case section == "field" && key == "minimap":

@@ -107,7 +107,7 @@ MIN_PAD_OPACITY :: 0.1
 
 // Options in all; checked against the table as it is built.
 @(private)
-OPTION_COUNT :: 73
+OPTION_COUNT :: 74
 
 @(private)
 options: [OPTION_COUNT]Option
@@ -148,6 +148,7 @@ options_init :: proc() {
 		{page = .Enemies, section = "battle", key = "ai_moods", label = "Moods", help = "Enemy personalities react to how the fight goes", value = &config.battle_ai_moods},
 		{page = .Pace, section = "disc", key = "instant_loading", label = "Fast loads", help = "Skip loads behind a still screen", value = &config.disc_instant_loading, apply = apply_disc},
 		{page = .Pace, section = "disc", key = "skip_black", label = "Skip black", help = "Full speed while the screen is black", value = &config.disc_skip_black, apply = apply_disc},
+		{page = .Pace, section = "disc", key = "keep_sound", label = "Keep sound", help = "Real speed while sound plays: no music skipped", value = &config.disc_keep_sound, apply = apply_disc},
 		{page = .Pace, section = "minigame", key = "speed", label = "Minigames", help = "Fishing, Sandflier hunt and Kecak", value = &config.minigame_speed, lo = core.AUDIO_MIN_SPEED, hi = 1, step = 0.25, format = "x%.2f"},
 		{page = .Pace, section = "battle", key = "skip_seen", label = "Skip seen", help = "Hurry through skill cinematics seen once", value = &config.battle_skip_seen},
 		{page = .System, section = "save", key = "anywhere", label = "Save anywhere", help = "The camp menu's Save works everywhere", value = &config.save_anywhere},
@@ -377,6 +378,7 @@ apply_audio :: proc() {
 apply_disc :: proc() {
 	host.instant_loading = config.disc_instant_loading
 	host.skip_black = config.disc_skip_black
+	host.keep_sound = config.disc_keep_sound
 }
 
 @(private = "file")
