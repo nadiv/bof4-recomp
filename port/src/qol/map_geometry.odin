@@ -634,16 +634,7 @@ tiles_draw_native :: proc() {
 				d.added = window_added(window, i32(run.x) + i32(run.count - n), i32(run.z))
 				if t.flags & TILE_GROUND != 0 {
 					spend(0x80143a2c, 0x80143acc)
-					xs := [4]u16{x, x + 256, x, x + 256}
-					zs := [4]u16{z, z, z + 256, z + 256}
-					for i in 0 ..< 4 {
-						d.v[i] = {i16(xs[i]), i16(t.height[i]) * 16, i16(zs[i])}
-						d.rgb[i] = color_unpack(u16(t.color[i]))
-					}
-					tile_uv(&d, t)
-					slot := u32(t.page & 15) * 4
-					d.clut, d.tpage = sc_u16(SC_TEXTURE + slot), sc_u16(SC_TEXTURE + slot + 2)
-					d.semi, d.far = t.flags & TILE_SEMI != 0, t.flags & TILE_FAR != 0
+					ground_quad(&d, t, x, z)
 					switch quad_draw(&d, TILE_QUAD) {
 					case .Culled:
 					case .Tail:
@@ -752,6 +743,7 @@ tiles_draw_native :: proc() {
 	}
 	spend(0x80145628, 0x80145650)
 	spend(0x80143948, 0x80143954) // LAYER_TILES_DRAW returns
+	floor_extend(&d, window, runs)
 	// Leave the words the game's pass 2 leaves, for anything reading them after.
 	sc_w16(SC_TILE_X, x)
 	sc_w16(SC_TILE_Z, z)
@@ -785,17 +777,8 @@ tile_window :: proc() -> (w: Tile_Window) {
 	if cpu.host_wide == 0 || cpu.host_camera || map_geometry.check {
 		return
 	}
-	radii := game_tile_radii()
-	r, s := i32(u16(radii)), i32(u16(radii >> 16))
 	mode := cpu.scratch[SC_WINDOW_MODE]
-	// A view along the grid's axes takes a rectangle of the radii over root 2,
-	// turned a quarter in two of its ways.
-	if mode & WINDOW_DIAGONAL == 0 {
-		r, s = (r * 181 + 128) >> 8, (s * 181 + 128) >> 8
-		if mode & WINDOW_TURNED != 0 {
-			r, s = s, r
-		}
-	}
+	r, s := window_radii(mode, game_tile_radii())
 	return {
 		grown = true,
 		x = window_cell(0),
@@ -807,12 +790,40 @@ tile_window :: proc() -> (w: Tile_Window) {
 	}
 }
 
+// A view along the grid's axes takes a rectangle of the radii over root 2,
+// turned a quarter in two of its ways: the radii (CAM_TILE_RADII's value) as
+// the window's rows take them.
+@(private = "file")
+window_radii :: proc(mode: u8, radii: u32) -> (r, s: i32) {
+	r, s = i32(u16(radii)), i32(u16(radii >> 16))
+	if mode & WINDOW_DIAGONAL == 0 {
+		r, s = (r * 181 + 128) >> 8, (s * 181 + 128) >> 8
+		if mode & WINDOW_TURNED != 0 {
+			r, s = s, r
+		}
+	}
+	return
+}
+
 // The window centre's cell along x (axis 0) or z (1), as the game rounds it.
 @(private = "file")
 window_cell :: proc(axis: u32) -> i32 {
 	target := i32(i16(cpu.lhu(CAM_TARGET + axis * 4)))
 	offset := i32(i16(cpu.lhu(WINDOW_OFFSET + axis * 2)))
 	return ((target >> 1) + offset + 128) >> 8
+}
+
+// Whether cell (dx, dz) from the window's centre is in a window of radii r
+// and s (Tile_Window).
+@(private = "file")
+window_holds :: proc(w: Tile_Window, r, s, dx, dz: i32) -> bool {
+	in_rows := dz > -r && dz <= r
+	if w.mode & WINDOW_DIAGONAL == 0 {
+		return in_rows && abs(dx) <= s
+	}
+	// A diagonal view's window is a diamond of radius r, its sides cut at s.
+	side := w.mode & WINDOW_TURNED != 0 ? dx - dz : dx + dz
+	return in_rows && abs(dx) <= r - abs(dz) && abs(side) <= s
 }
 
 // Whether the tile at cell (x, z) is the wide window's own, on the camera's
@@ -823,19 +834,167 @@ window_added :: proc(w: Tile_Window, x, z: i32) -> bool {
 		return false
 	}
 	dx, dz := x - w.x, z - w.z
-	in_rows := dz > -w.r && dz <= w.r
-	if w.mode & WINDOW_DIAGONAL == 0 {
-		if in_rows && abs(dx) <= w.s {
-			return false
-		}
-	} else {
-		// A diagonal view's window is a diamond of radius r, its sides cut at s.
-		side := w.mode & WINDOW_TURNED != 0 ? dx - dz : dx + dz
-		if in_rows && abs(dx) <= w.r - abs(dz) && abs(side) <= w.s {
-			return false
+	return !window_holds(w, w.r, w.s, dx, dz) && dx * w.forward.x + dz * w.forward.y < 0
+}
+
+// The heightfield quad of ground tile `t`, its corner (x, z) in the game's
+// units, set up in `d` for quad_draw.
+@(private = "file")
+ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
+	xs := [4]u16{x, x + 256, x, x + 256}
+	zs := [4]u16{z, z, z + 256, z + 256}
+	for i in 0 ..< 4 {
+		d.v[i] = {i16(xs[i]), i16(t.height[i]) * 16, i16(zs[i])}
+		d.rgb[i] = color_unpack(u16(t.color[i]))
+	}
+	tile_uv(d, t)
+	slot := u32(t.page & 15) * 4
+	d.clut, d.tpage = sc_u16(SC_TEXTURE + slot), sc_u16(SC_TEXTURE + slot + 2)
+	d.semi, d.far = t.flags & TILE_SEMI != 0, t.flags & TILE_FAR != 0
+}
+
+// A map's floor ends where its tiles do. The 4:3 picture rarely shows that
+// edge, but the wide one does: the rim of the crater Nina climbs into had the
+// clear colour, blue, beside it. So the wide picture goes on with the floor
+// past such an edge, on the camera's side of the window: a cell the window
+// holds but the map does not, within FLOOR_REACH cells of a floor tile, takes
+// that tile's texture and the heights and colours of the edge they share (as
+// a texture clamps). It is drawn like the window's added tiles, behind
+// everything and in the margins only (scene.MARGIN_TAG).
+//
+// A cell too near the lens is not drawn: a quad with a corner behind the lens
+// cannot be projected, and the part of the floor in front of the lens that
+// it leaves out shows as a sliver in the picture's lower corner.
+@(private = "file")
+FLOOR_SPAN :: 64 // cells across the grid, centred on the window
+@(private = "file")
+FLOOR_REACH :: 12
+@(private = "file")
+FLOOR_RESERVE :: 256 // packets left for what is drawn after the tiles
+
+@(private = "file")
+Floor_State :: enum u8 {
+	Void,
+	Block, // a tile with polygons only: no floor to continue, nor room for any
+	Ground,
+	Floor, // the continuation
+}
+
+@(private = "file")
+Floor_Cell :: struct {
+	tile:  Map_Tile,
+	state: Floor_State,
+	round: u8, // the round that made a Floor cell
+}
+
+@(private = "file")
+floor_cells: [FLOOR_SPAN][FLOOR_SPAN]Floor_Cell
+
+// The grid's cell for map cell (x, z), nil outside it.
+@(private = "file")
+floor_cell :: proc(w: Tile_Window, x, z: i32) -> ^Floor_Cell {
+	gx, gz := x - w.x + FLOOR_SPAN / 2, z - w.z + FLOOR_SPAN / 2
+	if gx < 0 || gx >= FLOOR_SPAN || gz < 0 || gz >= FLOOR_SPAN {
+		return nil
+	}
+	return &floor_cells[gz][gx]
+}
+
+@(private = "file")
+floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
+	if !w.grown || runs <= 0 {
+		return
+	}
+	// The grid's cells the runs fill, and the box round them.
+	lo, hi := [2]i32{FLOOR_SPAN, FLOOR_SPAN}, [2]i32{-1, -1}
+	run_at := u32(TILE_RUN_LIST)
+	for _ in 0 ..< runs {
+		run := (^Tile_Run)(ram_ptr(run_at))^
+		run_at += 8
+		for k in 0 ..< i32(run.count) {
+			c := floor_cell(w, i32(run.x) + k, i32(run.z))
+			if c == nil {
+				continue
+			}
+			c.tile = (^Map_Tile)(ram_ptr(u32(run.tile) + u32(k) * size_of(Map_Tile)))^
+			c.state = c.tile.flags & TILE_GROUND != 0 ? .Ground : .Block
+			gx, gz := i32(run.x) + k - w.x + FLOOR_SPAN / 2, i32(run.z) - w.z + FLOOR_SPAN / 2
+			lo, hi = {min(lo.x, gx), min(lo.y, gz)}, {max(hi.x, gx), max(hi.y, gz)}
 		}
 	}
-	return dx * w.forward.x + dz * w.forward.y < 0
+	if hi.x < 0 {
+		return
+	}
+	lo, hi = {max(lo.x - FLOOR_REACH, 0), max(lo.y - FLOOR_REACH, 0)}, {min(hi.x + FLOOR_REACH, FLOOR_SPAN - 1), min(hi.y + FLOOR_REACH, FLOOR_SPAN - 1)}
+	defer for gz in lo.y ..= hi.y {
+		floor_cells[gz] = {}
+	}
+
+	// Each round gives the void cells beside a floor cell of an earlier round
+	// the floor's edge.
+	half :: FLOOR_SPAN / 2
+	r, s := window_radii(w.mode, grown_tile_radii())
+	for round in 1 ..= u8(FLOOR_REACH) {
+		made := false
+		for gz in lo.y ..= hi.y {
+			for gx in lo.x ..= hi.x {
+				c := &floor_cells[gz][gx]
+				dx, dz := gx - half, gz - half
+				if c.state != .Void || dx * w.forward.x + dz * w.forward.y >= 0 || !window_holds(w, r, s, dx, dz) {
+					continue
+				}
+				for o in ([4][2]i32{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+					nx, nz := gx + o.x, gz + o.y
+					if nx < 0 || nx >= FLOOR_SPAN || nz < 0 || nz >= FLOOR_SPAN {
+						continue
+					}
+					from := &floor_cells[nz][nx]
+					if from.state != .Ground && (from.state != .Floor || from.round >= round) {
+						continue
+					}
+					c.tile = from.tile
+					for i in 0 ..< 4 {
+						// The corner of `from` on the edge this cell shares.
+						j := i
+						switch {
+						case o.x < 0:
+							j |= 1
+						case o.x > 0:
+							j &= ~int(1)
+						case o.y < 0:
+							j |= 2
+						case:
+							j &= ~int(2)
+						}
+						c.tile.height[i] = from.tile.height[j]
+						c.tile.color[i] = from.tile.color[j]
+					}
+					c.state, c.round = .Floor, round
+					made = true
+					break
+				}
+			}
+		}
+		if !made {
+			break
+		}
+	}
+
+	for gz in lo.y ..= hi.y {
+		for gx in lo.x ..= hi.x {
+			c := &floor_cells[gz][gx]
+			if c.state != .Floor {
+				continue
+			}
+			if int(d.count) + FLOOR_RESERVE > int(d.budget) {
+				return
+			}
+			x, z := w.x + gx - half, w.z + gz - half
+			ground_quad(d, &c.tile, u16(i16(x << 8 - 64)), u16(i16(z << 8 - 64)))
+			d.added = true
+			quad_draw(d, TILE_QUAD)
+		}
+	}
 }
 
 // Corner colour word to 8-bit components.
