@@ -30,9 +30,11 @@ import "core:mem"
 import "core:os"
 import "ps:psx"
 import cpu "ps:psx/cpu"
+import gpu "ps:psx/gpu"
 import gte "ps:psx/gte"
 import host "ps:psx/host"
 import io "ps:psx/io"
+import render "ps:psx/render"
 import scene "../scene"
 
 @(private = "file")
@@ -906,6 +908,14 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 //
 // A cell too near the lens is not drawn: a quad with a corner behind the lens
 // cannot be projected.
+//
+// A room is an island of tiles in a void the game leaves black on purpose
+// (the cave Ryu and Nina camp in, 0414.3; rooms 040f, 0402), and copies of
+// its edge tiles stood in the margins beside a picture that shows that void.
+// So outside a scene open to the sky the floor goes on only while the
+// picture on display is less than a quarter pure black (picture_shows_void):
+// a room's is 40 to 80 percent, the crater's and the outdoor maps' none but
+// in a fade.
 @(private = "file")
 FLOOR_SPAN :: 64 // cells across the grid, centred on the window
 @(private = "file")
@@ -916,6 +926,25 @@ FLOOR_RESERVE :: 256 // packets left for what is drawn after the tiles
 FLOOR_POLY_AREA :: 256 * 256 / 4 // the least a polygon covers to be a tile's floor
 @(private = "file")
 FLOOR_POLYS :: 32 // polygons of a tile looked at
+
+// Whether the picture on display, the last one finished, is a quarter or
+// more pure black: every fourth pixel inside the letterbox the field's
+// scenes draw.
+@(private = "file")
+picture_shows_void :: proc() -> bool {
+	d := gpu.display
+	if d.depth24 {
+		return false
+	}
+	black, n := 0, 0
+	for y := d.y + 40; y < d.y + d.h - 40; y += 4 {
+		for x := d.x + 16; x < d.x + d.w - 16; x += 4 {
+			black += int(render.vram_at(x, y)^ & 0x7fff == 0)
+			n += 1
+		}
+	}
+	return n > 0 && 4 * black >= n
+}
 
 // The floor of one cell: the corners as quad_draw takes them.
 @(private = "file")
@@ -1183,7 +1212,7 @@ floor_continue :: proc(c: ^Floor_Cell, gx, gz: i32, round: u8, f: [2]i32) -> boo
 
 @(private = "file")
 floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
-	if !w.grown || runs <= 0 {
+	if !w.grown || runs <= 0 || !w.open && picture_shows_void() {
 		return
 	}
 	// The grid's cells the runs fill, and the box round them.
