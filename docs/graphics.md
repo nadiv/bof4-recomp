@@ -349,13 +349,25 @@ A frame buffer drawn over itself (ps-recomp `wide_feed`) is carried into the
 margins too, out to the picture's far edge. The encounter swirl is one: each
 step it draws two quads reading the frame buffer (15-bit pages at x 0 and 128)
 with the corners turned about the centre, 0 to 26 columns off their own place
-over its 126 steps. A quad counts as the buffer over itself within 32 columns
-of its place (`FEEDBACK_SLACK`) and as at the console's edge within 4
-(`FEEDBACK_EDGE`); the quad out to the far edge moves its texture page right
-when `u` would run past the page's 256 columns. Before, the swirl's last 35
-columns on the right kept the field's last picture, and its margins froze
-after about 8 steps. Checked on map 0414 with `fight start` (autoplay), the
-swirl from present 3348 to 3610.
+over its 126 steps, so a quad's sides lean (36 columns from the top of its
+right side to the bottom by the last step). A quad counts as the buffer over
+itself within 32 columns of its place (`FEEDBACK_SLACK`) and as at the
+console's edge within 4 (`FEEDBACK_EDGE`). The quad out to the far edge runs
+on along the quad's own sides until the corner that is the shorter of the edge
+is there (the other goes past it and the drawing area cuts it), moves its
+texture page when `u` would run past the page's 256 columns, and stretches
+over the texels that are left when the wide buffer ends first. The turned
+mesh's top and bottom sides leave a strip up to the drawing area's edge
+undrawn, which keeps a picture from long before: the 4:3 picture shows it too,
+as a line of the field along the swirl's bottom row, 123 columns of it.
+`wide_strip` draws the side's own row out to the edge in the wide picture; 4:3
+keeps the game's line. A triangle (the GTE's fourth corner repeats the third,
+as the see-through dragon's do) has no sides to follow and is swept straight
+across, as before. Before, the swirl's last 36 columns on the right kept
+the field's last picture, its margins froze after about 8 steps, and the
+bottom line of the field ran from the left margin to the middle of the
+picture. Checked on map 0414 with `fight start` (autoplay), the swirl from
+present 3348 to 3610.
 
 The GL target (since removed) kept up to 9 GPU copies of VRAM (`gl_vram_use`),
 each with its own shadow; the rest of this paragraph describes it. A door pass swaps in its
