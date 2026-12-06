@@ -522,7 +522,9 @@ Quad_Draw :: struct {
 	// A tile the wide picture's window added on the camera's side
 	// (window_added): drawn behind everything and in the margins only (its
 	// packets carry scene.MARGIN_TAG), so it fills what is left empty beside
-	// the 4:3 picture and never touches the picture itself.
+	// the 4:3 picture and never touches the picture itself. Where `open` (see
+	// Tile_Window) it is drawn on the picture too, still behind everything.
+	open:        bool,
 	added:       bool,
 	// quad_draw's report: the quad passed the screen tests but both its
 	// triangles face away from the lens.
@@ -617,6 +619,7 @@ tiles_draw_native :: proc() {
 	refs, polys := sc_u32(SC_REFS), sc_u32(SC_POLYS)
 	visits := sc_u16(SC_VISITS)
 	window := tile_window()
+	d.open = window.open
 
 	// Pass 1: the heightfield quads.
 	events()
@@ -779,9 +782,18 @@ tiles_draw_native :: proc() {
 // Nina climbs into covered its floor. Such a tile only fills what the game's
 // own leave empty beside that picture: it is drawn behind everything, and only
 // in the margins (scene.MARGIN_TAG), never on the 4:3 picture.
+//
+// In a scene open to the sky (the crater's, while its cloud sky is drawn) the
+// window's far edge is a draw distance, not a wall: a pillar standing past it
+// was cut at the 4:3 picture's edge, in the margin and gone on the picture,
+// when the camera circled the dragon. There such a tile is drawn on the
+// picture too, still behind everything, so it only fills what the game's own
+// tiles leave empty. A room's dark void is drawn on purpose (maps 0402, 040f),
+// so any other scene keeps the picture as the game draws it.
 @(private = "file")
 Tile_Window :: struct {
 	grown:   bool,
+	open:    bool, // a scene open to the sky: see above
 	x, z:    i32, // the centre, in cells
 	r, s:    i32, // the game's own radii, as the window's rows take them
 	mode:    u8,
@@ -799,6 +811,7 @@ tile_window :: proc() -> (w: Tile_Window) {
 	r, s := window_radii(mode, game_tile_radii())
 	return {
 		grown = true,
+		open = wide_sky_clouds(),
 		x = window_cell(0),
 		z = window_cell(1),
 		r = r,
@@ -878,7 +891,9 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // FLOOR_REACH cells of a floor tile, takes that tile's texture and the
 // heights and colours of the edge they share (as a texture clamps). It is
 // drawn like the window's added tiles, behind everything and in the margins
-// only (scene.MARGIN_TAG).
+// only (scene.MARGIN_TAG), or on the picture too in a scene open to the sky
+// (Tile_Window), where the floor the game's window leaves out ends in a step at
+// the 4:3 picture's edge otherwise.
 //
 // A tile's floor is its heightfield quad; a tile with polygons only (the
 // slopes at the top of the crater's hole) gives its lowest big polygon, and
@@ -1337,7 +1352,7 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 				x := i32(i16(u16(s)))
 				lo, hi = min(lo, x), max(hi, x)
 			}
-			if lo >= 0 && hi <= SCREEN_W {
+			if lo >= 0 && hi <= SCREEN_W && !d.open {
 				return .Culled // wholly on the 4:3 picture: nothing for the margins
 			}
 			d.far = true
@@ -1478,7 +1493,7 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 		cpu.w32(at + 4, sxy[i])
 		cpu.w16(at + 8, d.uv[i])
 	}
-	if d.added {
+	if d.added && !d.open {
 		cpu.w8(p + scene.MARGIN_TAG_GT4, scene.MARGIN_TAG)
 	}
 	switch {
@@ -1566,7 +1581,7 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 		}
 		cpu.w32(at + 4, sxy[i])
 	}
-	if d.added {
+	if d.added && !d.open {
 		cpu.w8(p + 8 + scene.MARGIN_TAG_G4, scene.MARGIN_TAG)
 	}
 	if world {
