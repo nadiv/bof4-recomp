@@ -592,11 +592,7 @@ inbetween_draw :: proc(f: f64, index: int, hi_only: bool) -> (ok, missed: bool) 
 		return false, false
 	}
 	defer psx.checkpoint_restore(inbetween.checkpoint)
-	// Ends before the restore (defers run last first).
 	hi := hi_only && render.hi_only_begin(host.extra_frame_wide(i32(i16(cpu.lh(main.r[5])))))
-	defer if hi {
-		missed = render.hi_only_end()
-	}
 	inbetween_replaying = true
 	defer inbetween_replaying = false
 	psx.draw_start_load(note.draw_start)
@@ -620,6 +616,13 @@ inbetween_draw :: proc(f: f64, index: int, hi_only: bool) -> (ok, missed: bool) 
 	doors_between_draw()
 	cpu.state = main
 	inbetween.draw_otag_env()
+	// Not from a defer: Odin drops a deferred write to a named result. A
+	// picture that missed is not taken, as inbetween_pass draws it again.
+	if hi {
+		if missed = render.hi_only_end(); missed {
+			return
+		}
+	}
 	env := main.r[5]
 	host.capture_extra_frame(i32(i16(cpu.lh(env))), i32(i16(cpu.lh(env + 2))), index)
 	ok = true
