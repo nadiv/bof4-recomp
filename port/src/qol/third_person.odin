@@ -1121,6 +1121,13 @@ third_person_game_fields_put :: proc(v: [THIRD_PERSON_FIELDS]u32) {
 	}
 }
 
+// The tile window radii now in RAM: the game's, or what a wide picture or
+// this camera grew them to.
+@(private)
+grown_tile_radii :: proc() -> u32 {
+	return cpu.lw(CAM_TILE_RADII)
+}
+
 // The game's own tile window radii (CAM_TILE_RADII), before this camera or a
 // wide picture grew them.
 @(private)
