@@ -4,6 +4,7 @@
 // state a frozen-time pass keeps.
 package scene
 
+import cpu "ps:psx/cpu"
 import render "ps:psx/render"
 
 @(init, private)
@@ -28,11 +29,34 @@ walk_end :: proc() {
 	world_walk_end()
 }
 
+// A packet the wide picture's window added (the tiles the game's own window
+// leaves out) draws in the margins only, and says so in the top byte of its
+// second corner's colour word, which the GPU ignores: MARGIN_TAG, at this
+// offset from the packet's address (a POLY_GT4, or the POLY_G4 of its fog).
+MARGIN_TAG :: 0xe7
+MARGIN_TAG_GT4 :: 19
+MARGIN_TAG_G4 :: 15
+
 @(private)
 packet :: proc(a: u32) {
 	if portals.n > 0 {
 		portal_find(a)
 	}
+	if render.wide_margin() > 0 {
+		render.packet_margin = margin_packet(a)
+	}
+}
+
+// Whether the packet at a is one a wide window's added tile made.
+@(private)
+margin_packet :: proc(a: u32) -> bool {
+	switch cpu.r8(a + 7) {
+	case 0x3c, 0x3e:
+		return cpu.r8(a + MARGIN_TAG_GT4) == MARGIN_TAG
+	case 0x3a:
+		return cpu.r8(a + MARGIN_TAG_G4) == MARGIN_TAG
+	}
+	return false
 }
 
 // A world quad (world.odin) is drawn as its corners in view space cut at
