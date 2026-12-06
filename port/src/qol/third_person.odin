@@ -1121,6 +1121,13 @@ third_person_game_fields_put :: proc(v: [THIRD_PERSON_FIELDS]u32) {
 	}
 }
 
+// The game's own tile window radii (CAM_TILE_RADII), before this camera or a
+// wide picture grew them.
+@(private)
+game_tile_radii :: proc() -> u32 {
+	return kept_game(&tp.radii, CAM_TILE_RADII)
+}
+
 // The game's current value of a kept field.
 @(private = "file")
 kept_game :: proc(k: ^Kept, addr: u32) -> u32 {
