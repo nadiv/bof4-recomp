@@ -130,6 +130,12 @@ up, fix or open up what it already does.
 - Guard pays: a member who guards a round regains a fifth of max AP.
 - **Identify** (skill 239, cut from the US release) restored: Scias learns it
   at level 3 and it shows an enemy's HP, resistances and spoils.
+- **Auto battle** *(not a game feature)*: a touch AUTO button (lit while on,
+  shown through the whole battle), F3, or `[battle] auto_start` (Options >
+  Battle) start every battle on Auto: each member who must choose attacks,
+  through the game's own menu and target step, and the victory message is
+  confirmed, so a fight goes by with no press (the results too, with quick
+  victory). Turned off, the menu is the player's again.
 - **Combos** *(not game features)*: a Combos page in the F2 panel (names
   hidden until performed), a Combos line in the Special > Magic list (or
   Select) that sets both members' spells at once, and combo mastery

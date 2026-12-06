@@ -1103,6 +1103,23 @@ type; a party member with +288 == 1 and character id < 7 gets 999 three
 times in four (rand & 3); enemies get random noise. So consecutive casters
 are likely but not sure to stay consecutive.
 
+### Auto battle
+
+`qol/auto_battle.odin` (`[battle] auto_start`, the AUTO touch button, F3):
+while it is on, the party's input is played through the game's own menu with
+presses, not written into the records. When `party_chooses` (phase 1 of
+0x8011ded4, overlay 0x33 in place) and the command window waits (step 0, menu
+2), the command cursor byte (+15, kept per member, so it may rest on Special
+or Guard) is put on 0 (Attack) and Confirm is pulsed (3 vblanks of every 8,
+as autoplay does); once the window is gone and the cursor still reads 0 the
+pulses go on through Attack's target step, which takes the target the game
+offers. The Charge/Escape page (menu 3, cursor 4 or 5) and a list begun by
+hand (cursor not 0) get Cancel, so Auto never escapes or casts. In phase 5,
+the message after the last blow ("You won a great victory!"), which waits for
+a press, Confirm is pulsed too; the results then go on by themselves with
+`quick_victory` (BTLEND, phase 7). Each battle starts as `auto_start` says,
+whatever the last one ended on.
+
 ### Combo command
 
 `qol/combo_menu.odin` (`[battle] combo_command`): the Special list's Magic

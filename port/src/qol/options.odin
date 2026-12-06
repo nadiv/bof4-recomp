@@ -107,7 +107,7 @@ MIN_PAD_OPACITY :: 0.1
 
 // Options in all; checked against the table as it is built.
 @(private)
-OPTION_COUNT :: 74
+OPTION_COUNT :: 75
 
 @(private)
 options: [OPTION_COUNT]Option
@@ -125,6 +125,7 @@ options_init :: proc() {
 		{page = .Field, section = "battle", key = "combo_mastery", label = "Combo training", help = "Combos performed chain more often, then always", value = &config.battle_combo_mastery},
 		{page = .Field, section = "move", key = "instant_start", label = "Quick start", help = "Walk on the first frame held", value = &config.move_instant_start},
 		{page = .Battle, section = "battle", key = "speed", label = "Speed", help = "Real-time speed of battles", value = &config.battle_speed, lo = 1, hi = MAX_SPEED, step = 0.5, format = "x%.1f"},
+		{page = .Battle, section = "battle", key = "auto_start", label = "Auto start", help = "Each battle starts on Auto; F3 toggles it", value = &config.battle_auto_start},
 		{page = .Battle, section = "battle", key = "quick_turns", label = "Quick turns", help = "No wait between actions", value = &config.battle_quick_turns},
 		{page = .Battle, section = "battle", key = "quick_idle", label = "Quick idle", help = "No wait while a round only idles", value = &config.battle_quick_idle},
 		{page = .Battle, section = "battle", key = "quick_victory", label = "Quick victory", help = "Short counts; results go on by themselves", value = &config.battle_quick_victory},
