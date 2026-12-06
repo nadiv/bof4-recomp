@@ -856,33 +856,57 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // A map's floor ends where its tiles do. The 4:3 picture rarely shows that
 // edge, but the wide one does: the rim of the crater Nina climbs into had the
 // clear colour, blue, beside it. So the wide picture goes on with the floor
-// past such an edge, on the camera's side of the window: a cell the window
-// holds but the map does not, within FLOOR_REACH cells of a floor tile, takes
-// that tile's texture and the heights and colours of the edge they share (as
-// a texture clamps). It is drawn like the window's added tiles, behind
-// everything and in the margins only (scene.MARGIN_TAG).
+// past such an edge: a cell the window holds but the map does not, within
+// FLOOR_REACH cells of a floor tile, takes that tile's texture and the
+// heights and colours of the edge they share (as a texture clamps). It is
+// drawn like the window's added tiles, behind everything and in the margins
+// only (scene.MARGIN_TAG).
+//
+// A tile's floor is its heightfield quad; a tile with polygons only (the
+// slopes at the top of the crater's hole) gives its lowest big polygon.
+//
+// On the camera's side of the window the floor goes on any way. On the far
+// side only sideways: forward past the far edge is the horizon, where the sky
+// shows (the dragon's scenes), so a void there stays void. A view along the
+// grid's diagonal has no grid axis sideways, hence the eight neighbours.
 //
 // A cell too near the lens is not drawn: a quad with a corner behind the lens
-// cannot be projected, and the part of the floor in front of the lens that
-// it leaves out shows as a sliver in the picture's lower corner.
+// cannot be projected.
 @(private = "file")
 FLOOR_SPAN :: 64 // cells across the grid, centred on the window
 @(private = "file")
 FLOOR_REACH :: 12
 @(private = "file")
 FLOOR_RESERVE :: 256 // packets left for what is drawn after the tiles
+@(private = "file")
+FLOOR_POLY_AREA :: 256 * 256 / 4 // the least a polygon covers to be a tile's floor
+@(private = "file")
+FLOOR_POLYS :: 32 // polygons of a tile looked at
+
+// The floor of one cell: the corners as quad_draw takes them.
+@(private = "file")
+Floor_Quad :: struct {
+	y:     [4]i16, // heights, in the game's units
+	rgb:   [4][3]u8,
+	uv:    [4]u16,
+	clut:  u16,
+	tpage: u16,
+	semi:  bool,
+}
 
 @(private = "file")
 Floor_State :: enum u8 {
 	Void,
-	Block, // a tile with polygons only: no floor to continue, nor room for any
-	Ground,
+	Tile, // the map's tile, its floor not looked at yet
+	Block, // a tile with no floor of its own: nothing to continue, nor room for any
+	Source, // a tile whose floor is in `quad`
 	Floor, // the continuation
 }
 
 @(private = "file")
 Floor_Cell :: struct {
 	tile:  Map_Tile,
+	quad:  Floor_Quad,
 	state: Floor_State,
 	round: u8, // the round that made a Floor cell
 }
@@ -898,6 +922,90 @@ floor_cell :: proc(w: Tile_Window, x, z: i32) -> ^Floor_Cell {
 		return nil
 	}
 	return &floor_cells[gz][gx]
+}
+
+// The floor of a tile with polygons only: the lowest of those that cover a
+// quarter of the cell or more, as the ground under what stands on it. Its
+// corners go to the cell's by position.
+@(private = "file")
+polygon_floor :: proc(q: ^Floor_Quad, t: Map_Tile) -> bool {
+	raw := transmute([16]u8)t
+	count := min(int((u16(raw[0]) | u16(raw[1]) << 8) >> 1), FLOOR_POLYS)
+	first := sc_u32(SC_POLYS) + (u32(raw[2]) | u32(raw[3]) << 8) * size_of(Map_Poly)
+	best: ^Map_Poly
+	best_y := max(i32)
+	for k in 0 ..< count {
+		p := (^Map_Poly)(ram_ptr(first + u32(k) * size_of(Map_Poly)))
+		if p.flags & POLY_FAR != 0 {
+			continue
+		}
+		c := floor_corners(p)
+		// The area in the ground plane, the corners taken round the quad.
+		order := [4]int{0, 1, 3, 2}
+		area: i32
+		for i in 0 ..< 4 {
+			a, b := c[order[i]], c[order[(i + 1) % 4]]
+			area += a[0] * b[2] - b[0] * a[2]
+		}
+		if abs(area) / 2 < FLOOR_POLY_AREA {
+			continue
+		}
+		if y := c[0][1] + c[1][1] + c[2][1] + c[3][1]; y < best_y {
+			best, best_y = p, y
+		}
+	}
+	if best == nil {
+		return false
+	}
+	c := floor_corners(best)
+	corner_at := [4][2]i32{{0, 0}, {256, 0}, {0, 256}, {256, 256}}
+	for i in 0 ..< 4 {
+		k := 0
+		near := max(i32)
+		for j in 0 ..< 4 {
+			dx, dz := c[j][0] - corner_at[i][0], c[j][2] - corner_at[i][1]
+			if d := dx * dx + dz * dz; d < near {
+				k, near = j, d
+			}
+		}
+		q.y[i] = i16(c[k][1])
+		q.rgb[i] = color_unpack(u16(best.color[k]))
+		q.uv[i] = u16(best.uv[k][0]) | u16(best.uv[k][1]) << 8
+	}
+	slot := u32(i32(best.texture) * 4)
+	q.clut, q.tpage = sc_u16(SC_TEXTURE + slot), sc_u16(SC_TEXTURE + slot + 2)
+	q.semi = best.flags & POLY_SEMI != 0
+	return true
+}
+
+// A polygon's corners in the game's units, from its tile's corner.
+@(private = "file")
+floor_corners :: proc(p: ^Map_Poly) -> (c: [4][3]i32) {
+	for v, i in ([4][3]i8{p.v0, p.v1, p.v2, p.v3}) {
+		c[i] = {i32(v[0]) * 16, i32(v[1]) * 16, i32(v[2]) * 16}
+	}
+	return
+}
+
+// What a cell's tile gives to continue: its floor, or a block.
+@(private = "file")
+floor_resolve :: proc(c: ^Floor_Cell) {
+	if c.state != .Tile {
+		return
+	}
+	c.state = .Source
+	if c.tile.flags & TILE_GROUND == 0 {
+		if !polygon_floor(&c.quad, c.tile) {
+			c.state = .Block
+		}
+		return
+	}
+	tmp: Quad_Draw
+	ground_quad(&tmp, &c.tile, 0, 0)
+	for i in 0 ..< 4 {
+		c.quad.y[i], c.quad.rgb[i], c.quad.uv[i] = tmp.v[i][1], tmp.rgb[i], tmp.uv[i]
+	}
+	c.quad.clut, c.quad.tpage, c.quad.semi = tmp.clut, tmp.tpage, tmp.semi
 }
 
 @(private = "file")
@@ -917,7 +1025,7 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 				continue
 			}
 			c.tile = (^Map_Tile)(ram_ptr(u32(run.tile) + u32(k) * size_of(Map_Tile)))^
-			c.state = c.tile.flags & TILE_GROUND != 0 ? .Ground : .Block
+			c.state = .Tile
 			gx, gz := i32(run.x) + k - w.x + FLOOR_SPAN / 2, i32(run.z) - w.z + FLOOR_SPAN / 2
 			lo, hi = {min(lo.x, gx), min(lo.y, gz)}, {max(hi.x, gx), max(hi.y, gz)}
 		}
@@ -931,43 +1039,52 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 	}
 
 	// Each round gives the void cells beside a floor cell of an earlier round
-	// the floor's edge.
+	// the floor's edge. `o` is the way from the cell to the one it copies.
 	half :: FLOOR_SPAN / 2
 	r, s := window_radii(w.mode, grown_tile_radii())
+	f := w.forward
+	@(static, rodata) ways := [8][2]i32{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}}
 	for round in 1 ..= u8(FLOOR_REACH) {
 		made := false
 		for gz in lo.y ..= hi.y {
 			for gx in lo.x ..= hi.x {
 				c := &floor_cells[gz][gx]
 				dx, dz := gx - half, gz - half
-				if c.state != .Void || dx * w.forward.x + dz * w.forward.y >= 0 || !window_holds(w, r, s, dx, dz) {
+				if c.state != .Void || !window_holds(w, r, s, dx, dz) {
 					continue
 				}
-				for o in ([4][2]i32{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+				near := dx * f.x + dz * f.y < 0
+				for o in ways {
 					nx, nz := gx + o.x, gz + o.y
 					if nx < 0 || nx >= FLOOR_SPAN || nz < 0 || nz >= FLOOR_SPAN {
 						continue
 					}
-					from := &floor_cells[nz][nx]
-					if from.state != .Ground && (from.state != .Floor || from.round >= round) {
+					// The way the floor goes: from there to here. Past the far
+					// edge it must lie more across the view than along it.
+					along, across := -o.x * f.x - o.y * f.y, o.x * f.y - o.y * f.x
+					if !near && abs(across) <= abs(along) {
 						continue
 					}
-					c.tile = from.tile
+					from := &floor_cells[nz][nx]
+					floor_resolve(from)
+					if from.state != .Source && (from.state != .Floor || from.round >= round) {
+						continue
+					}
+					c.quad = from.quad
 					for i in 0 ..< 4 {
 						// The corner of `from` on the edge this cell shares.
 						j := i
-						switch {
-						case o.x < 0:
+						if o.x < 0 {
 							j |= 1
-						case o.x > 0:
+						} else if o.x > 0 {
 							j &= ~int(1)
-						case o.y < 0:
+						}
+						if o.y < 0 {
 							j |= 2
-						case:
+						} else if o.y > 0 {
 							j &= ~int(2)
 						}
-						c.tile.height[i] = from.tile.height[j]
-						c.tile.color[i] = from.tile.color[j]
+						c.quad.y[i], c.quad.rgb[i] = from.quad.y[j], from.quad.rgb[j]
 					}
 					c.state, c.round = .Floor, round
 					made = true
@@ -989,9 +1106,15 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 			if int(d.count) + FLOOR_RESERVE > int(d.budget) {
 				return
 			}
-			x, z := w.x + gx - half, w.z + gz - half
-			ground_quad(d, &c.tile, u16(i16(x << 8 - 64)), u16(i16(z << 8 - 64)))
-			d.added = true
+			x, z := u16(i16((w.x + gx - half) << 8 - 64)), u16(i16((w.z + gz - half) << 8 - 64))
+			xs := [4]u16{x, x + 256, x, x + 256}
+			zs := [4]u16{z, z, z + 256, z + 256}
+			for i in 0 ..< 4 {
+				d.v[i] = {i16(xs[i]), c.quad.y[i], i16(zs[i])}
+			}
+			d.rgb, d.uv = c.quad.rgb, c.quad.uv
+			d.clut, d.tpage, d.semi = c.quad.clut, c.quad.tpage, c.quad.semi
+			d.far, d.added = false, true
 			quad_draw(d, TILE_QUAD)
 		}
 	}
