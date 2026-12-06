@@ -146,32 +146,38 @@ The port changes into that directory, so it finds `disc/` and the cue by
 relative name exactly as on the desktop. Settings and saves live beside the
 disc, in the same external files directory.
 
-The screen has the buttons a mobile game would, with the game's own icons,
-and only those the moment takes, in place of a pad:
+The screen has a pad's worth of buttons, drawn as the game's own windows
+(khaki stone, the cursor's rose while held) and carrying its icons: a stick
+or cross at the bottom left, four buttons in a diamond at the bottom right
+(OK at its foot, BACK to its right), a button in each top corner and a
+shoulder beside each. They keep their places on every screen; one the
+screen has no use for shows faded.
 
-- **Field**: drag on the left to walk (past about half the stick's reach to
-  run), drag elsewhere to turn the camera, tap a spot to walk there, tap a
-  person to walk up and talk. TALK, CHECK or ACT shows at the bottom right
-  only while Confirm would do something; SKILL beside it; MENU, and SWAP
-  (who leads) with a party, at the top right. The objective is in the camp
-  menu's Journal.
-- **Minimap**: a tap opens it large: drag, pinch or + and - to look around,
-  tap a spot to walk there. HIDE turns the minimap off, and MAP brings it
-  back.
-- **World map**: the stick walks; ENTER on a place, LOOK at a road's "?" or
-  "!"; MENU and CAMP at the top right. MAP opens the zoomed-out map: the
-  stick moves about it, PREV and NEXT jump between places, and with Shift
-  learned OK travels.
+- **Field**: the stick walks (past about half its reach to run); drag
+  elsewhere to turn the camera, tap a spot to walk there, tap a person to
+  walk up and talk. OK reads TALK, CHECK or ACT while Confirm would do
+  something, and is faded otherwise; SKILL and MENU sit in the diamond, SWAP
+  (who leads) at the top right with a party, and the TURN shoulders turn the
+  camera on maps that allow it. The objective is in the camp menu's Journal.
+- **Minimap** (top left): a tap opens it large: drag, pinch or + and - to
+  look around, tap a spot to walk there. HIDE turns the minimap off, and MAP
+  brings it back.
+- **World map**: the stick walks; OK reads ENTER on a place, LOOK at a
+  road's "?" or "!"; CAMP and MENU sit in the diamond. MAP opens the
+  zoomed-out map: the stick moves about it, the PREV and NEXT shoulders jump
+  between places, and with Shift learned OK travels.
 - **Talk and scenes**: tap anywhere to go on; hold FAST to hurry them, with
   the sound off.
 - **Movies and splashes**: tap to skip.
-- **Title and memory cards**: tap what you want; a save file takes a first
-  tap to show and a second to take.
-- **Menus**: tap a row, or drag to move the cursor; OK, BACK, and PREV and
-  NEXT for pages and characters.
-- **Battle**: tap a command; BACK, INFO (about the enemy), MORE (holds the
-  second page open, for Charge and Escape) and COMBO. The buttons leave
-  while a round plays, where a tap still answers a timed hit.
+- **Title and memory cards**: tap what you want, or steer with the cross and
+  OK; a save file takes a first tap to show and a second to take.
+- **Menus**: tap a row, or drag or use the cross to move the cursor; OK,
+  BACK, SORT and VIEW, and HELP at the top left. The game's menus do not read
+  the shoulders, which stay faded there.
+- **Battle**: tap a command; OK (a timed hit too), BACK, INFO (about the
+  enemy), MORE (holds the second page open, for Charge and Escape) and COMBO
+  at the top left; AUTO at the top right all battle. BACK, INFO, MORE and
+  COMBO fade while a round plays.
 - **Minigames** show the PS1 pad, as their prompts name its buttons.
 
 Setting > Screen has the buttons' opacity, an FPS counter (top right) and
