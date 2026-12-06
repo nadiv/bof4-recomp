@@ -169,9 +169,12 @@ before a story change is dropped and the map loads from disc.
 The game's logic runs once per two or three vblanks on the field and in
 battle, so each picture is shown more than once. With `[window] smooth_motion`,
 the port draws an in-between picture for every repeat (`qol/inbetween.odin`):
-it saves RAM and VRAM (`psx/checkpoint.odin`), blends camera and object
-positions part of the way (with P vblanks per game frame, the k'th repeat k/P
-of the way), re-runs the game's draw code, then restores everything. During that pass `io.events_frozen` is true.
+it saves RAM and VRAM (`psx/checkpoint.odin`), blends the camera (its view
+scale too, which Nina's flight pulls back with) and object positions part of
+the way (with P vblanks per game frame, the k'th repeat k/P of the way),
+re-runs the game's draw code, then restores everything. During that pass
+`io.events_frozen` is true, and a pending interrupt waits for the pass to end:
+a pass drawn at a repeat's present starts with the vblank pending.
 
 When the passes run: each game frame records its poses into a small ring of
 notes, and the frame's send queues the in-between pictures for the vblanks

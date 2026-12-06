@@ -117,6 +117,8 @@ CUT_LIMIT := [Field_Kind]i64 {
 	.Angle    = 0x400,
 	.Position = 0x2000,
 	.Look_At  = 0x200,
+	// The flight's pull-back steps 0x80.
+	.Scale    = 0x200,
 }
 @(private = "file")
 FIELD_OBJECT_CUT_LIMIT :: 0x10000
