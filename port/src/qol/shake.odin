@@ -28,6 +28,7 @@ Field_Kind :: enum u8 {
 	Angle,    // s16, 0x1000 = 360°
 	Position, // s32
 	Look_At,  // s16
+	Scale,    // s32, 0x1000 = 1
 }
 
 @(private)
@@ -47,6 +48,11 @@ VIEW_FIELDS :: [?]View_Field {
 	{0x801381a4, .Look_At},
 	{0x801381a6, .Look_At},
 	{0x801381a8, .Look_At},
+	// The view's zoom (CAM_SCALE): Nina's flight pulls back with it. Last, so
+	// that the fields before keep their places (third_person.odin exact_set).
+	{0x801381ac, .Scale},
+	{0x801381b0, .Scale},
+	{0x801381b4, .Scale},
 }
 
 @(private)
@@ -59,6 +65,8 @@ SHAKE_LIMIT := [Field_Kind]i64 {
 	.Angle    = 0x40,
 	.Position = 0x100,
 	.Look_At  = 0x100,
+	// No shake swings the zoom.
+	.Scale    = 0,
 }
 
 @(private)
@@ -152,7 +160,7 @@ field_delta :: proc(kind: Field_Kind, to, from: i64) -> i64 {
 
 @(private)
 field_read :: proc(f: View_Field) -> u32 {
-	if f.kind == .Position {
+	if f.kind == .Position || f.kind == .Scale {
 		return cpu.lw(f.addr)
 	}
 	return cpu.lh(f.addr)
@@ -160,7 +168,7 @@ field_read :: proc(f: View_Field) -> u32 {
 
 @(private)
 field_write :: proc(f: View_Field, v: u32) {
-	if f.kind == .Position {
+	if f.kind == .Position || f.kind == .Scale {
 		cpu.sw(f.addr, v)
 		return
 	}
