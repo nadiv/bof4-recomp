@@ -138,6 +138,12 @@ POS_SIZE :: 0x10
 @(private = "file")
 POS_FRAMES :: 0x42
 
+// The states STAND_CONFIRM gives a tile's climb (attribute kind 0x70) and its
+// leaps (0xe0 and 0xb0, substates 1 and 2).
+@(private = "file")
+STATE_SCRIPT :: 2
+@(private = "file")
+STATE_CLIMB :: 9
 @(private = "file")
 SUBSTATE_STAND :: 0
 @(private = "file")
@@ -264,7 +270,20 @@ free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
 	pos := obj + OBJ_POS
 	x, z := i32(cpu.lw(pos + POS_X)), i32(cpu.lw(pos + POS_Z))
 	set_xz(pos, cell_origin(x), cell_origin(z))
+	state := cpu.lbu(obj + OBJ_STATE)
 	stand()
+	if now := cpu.lbu(obj + OBJ_STATE); now != state {
+		// STAND handed the leader on. Its substate is the new state's own: a
+		// leap is state 2, substate 1, which must not be taken for
+		// CHOOSE_STEP below and reset, or state 2 runs the script the leader
+		// lacks and the interpreter spins on address 0 (Fou-Lu's roof, 041a).
+		free.checked = false
+		free.moving = false
+		if !engine_moves(now, cpu.lbu(obj + OBJ_SUBSTATE)) {
+			set_xz(pos, x, z)
+		}
+		return
+	}
 	set_xz(pos, x, z)
 	if cpu.lbu(obj + OBJ_SUBSTATE) != SUBSTATE_CHOOSE {
 		free.checked = false
@@ -303,6 +322,15 @@ free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
 		return
 	}
 	move(obj, degrees)
+}
+
+// Whether STAND_CONFIRM sent the leader off a tile climbed or leapt from
+// (state 9, or state 2 with substate 1 or 2): the engine moves it from the
+// cell's middle, as on the grid, so the leader stays there. A talk keeps
+// where it stands.
+@(private = "file")
+engine_moves :: proc(state, substate: u32) -> bool {
+	return state == STATE_CLIMB || state == STATE_SCRIPT && substate != 0
 }
 
 // World angle the leader is pushed toward, clockwise from the direction
