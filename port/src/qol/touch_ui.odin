@@ -57,7 +57,12 @@ Touch_Act :: enum u8 {
 	Map_Out,
 	Hurry,     // held: a talk or a scene runs unpaced
 	More,      // the battle's second command page, held open until pressed again
+	Auto,      // the battle's Auto, stepped off, 1x, 2x, 3x (auto_battle.odin)
 }
+
+// The AUTO button's caption at each level (auto_battle.odin): off, 1x, 2x, 3x.
+@(private = "file")
+AUTO_LABELS := [AUTO_LEVELS + 1]string{"AUTO", "AUTO 1x", "AUTO 2x", "AUTO 3x"}
 
 // The world map's leader: what they are about (u8), the game's zoomed-out map
 // (Select) among it.
@@ -249,6 +254,8 @@ touch_ui_vblank :: proc() {
 		case .Hurry: // while held, below
 		case .More:
 			ui.more = !ui.more
+		case .Auto:
+			auto_battle_step()
 		}
 	}
 	if g, ok := host.touch_gesture_take(); ok {
@@ -697,6 +704,10 @@ layout_of :: proc(screen: Touch_Screen) -> Maybe(host.Touch_Layout) {
 		menu_buttons(&l)
 	case .Battle:
 		l.swipe = true
+		// Auto stays in reach for the whole battle: it is as useful while a
+		// round plays as at the menu.
+		level := auto_battle_level()
+		act_button(&l, .Top_Left, {0.13, 0.13}, 0.065, .Auto, AUTO_LABELS[level], level > 0 ? .Check : .Fast)
 		// While a round plays a tap confirms, for a timed hit, and nothing
 		// more is read.
 		if !party_chooses() {

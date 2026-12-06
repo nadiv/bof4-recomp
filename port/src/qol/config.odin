@@ -79,6 +79,10 @@
 //
 //   [battle]
 //   speed = 1.0            ; real-time speed of battles, 1 to MAX_SPEED
+//   auto_start = 0         ; each battle starts on Auto, the game's own Charge
+//                          ; chosen for the party, at 1, 2 or 3 times real
+//                          ; time (in place of speed); 0 = off. The AUTO touch
+//                          ; button and F3 step through off, 1x, 2x, 3x
 //   quick_turns = true     ; no wait between one action and the next
 //   quick_idle = true      ; no wait while a round only idles (combatants
 //                          ; at rest, a damage number settling)
@@ -247,6 +251,7 @@ Config :: struct {
 	text_subtitles:        bool,
 	text_descriptions:     bool,
 	battle_speed:          f64,
+	battle_auto_start:     int,
 	battle_quick_turns:    bool,
 	battle_quick_idle:     bool,
 	battle_quick_victory:  bool,
@@ -402,7 +407,7 @@ init :: proc() -> bool {
 	apply_overlay()
 	bios.pad_set_rumble(1)
 	host.mouse_drag = config.camera_mouse
-	return host.window_apply(config.window) && encounter_init() && text_init() && camera_init() && movement_init() && save_init() && tracker_init() && popup_init() && learning_init() && combo_menu_init() && guard_init() && rewards_init() && damage_init() && ai_init() && ko_loss_init() && status_init() && victory_init() && quick_battle_init() && shake_init() && warp_init() && menu_draw_init() && button_text_init() && identify_init() && balance_init() && camp_menu_init() && setting_menu_init() && map_geometry_init() && collision_init() && sections_init() && fade_init() && inbetween_init() && wide_sky_init() && wide_menu_init() && wide_shapes_init() && interiors_init() && map_mods_init() && map_editor_init() && mouse_menus_init() && touch_ui_init() && interact_init() && world_legend_init() && dengeki_init() && restored_init() && teacher_init() && descriptions_init() && npc_swap_init() && cinematics_init() && idle_init() && autoplay_init()
+	return host.window_apply(config.window) && encounter_init() && text_init() && camera_init() && movement_init() && save_init() && tracker_init() && popup_init() && learning_init() && combo_menu_init() && guard_init() && rewards_init() && damage_init() && ai_init() && ko_loss_init() && status_init() && victory_init() && quick_battle_init() && shake_init() && warp_init() && menu_draw_init() && button_text_init() && identify_init() && balance_init() && camp_menu_init() && setting_menu_init() && map_geometry_init() && collision_init() && sections_init() && fade_init() && inbetween_init() && wide_sky_init() && wide_menu_init() && wide_shapes_init() && interiors_init() && map_mods_init() && map_editor_init() && auto_battle_init() && mouse_menus_init() && touch_ui_init() && interact_init() && world_legend_init() && dengeki_init() && restored_init() && teacher_init() && descriptions_init() && npc_swap_init() && cinematics_init() && idle_init() && autoplay_init()
 }
 
 // Follow the game's state once per emulated vblank.
@@ -421,6 +426,7 @@ vblank :: proc() {
 	subtitles_vblank()
 	combos_vblank()
 	combo_menu_vblank()
+	auto_battle_vblank()
 	balance_vblank()
 	autoplay_vblank()
 	interiors_vblank()
@@ -571,6 +577,17 @@ apply_setting :: proc(section, key, value: string) -> bool {
 		return parse_bool(value, &config.battle_combo_command)
 	case section == "battle" && key == "combo_mastery":
 		return parse_bool(value, &config.battle_combo_mastery)
+	case section == "battle" && key == "auto_start":
+		// A file written when this was an on/off switch.
+		switch value {
+		case "true":
+			config.battle_auto_start = 1
+			return true
+		case "false":
+			config.battle_auto_start = 0
+			return true
+		}
+		return parse_int(value, 0, AUTO_LEVELS, &config.battle_auto_start)
 	case section == "battle" && key == "balance":
 		return parse_bool(value, &config.battle_balance)
 	case section == "battle" && key == "combo_uses":
