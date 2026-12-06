@@ -31,6 +31,9 @@ CLOUD_SLOT :: 0x801f0800
 CLOUD_OVERLAY :: 0x10c
 @(private = "file")
 CLOUD_PERIOD :: 256
+// How many vblanks after its draw the crater's sky still counts as drawn.
+@(private = "file")
+CLOUDS_FRESH :: 8
 
 // GP0 codes of the pieces, less the blend bits.
 @(private = "file")
@@ -83,6 +86,7 @@ wide_sky: struct {
 	commit:       cpu.Func_Proc,
 	drawing:      bool, // inside one of the sky draws, for a wide picture
 	clouds:       bool, // that one is CLOUD_SKY
+	clouds_at:    u64, // the vblank CLOUD_SKY was last drawn for a wide picture; 0 if never
 	// The pieces committed so far, and the last texture page's primitive.
 	sprites:      int,
 	mode:         u32,
@@ -104,6 +108,15 @@ wide_sky_init :: proc() -> bool {
 	return true
 }
 
+// Whether the crater's sky was drawn a moment ago for a wide picture: a scene
+// open to the sky, where the tiles the game's window leaves out can stand in
+// view. The window's tile drawing runs before or after the sky within a frame,
+// hence "a moment".
+@(private)
+wide_sky_clouds :: proc() -> bool {
+	return wide_sky.clouds_at != 0 && cpu.vblanks() - wide_sky.clouds_at <= CLOUDS_FRESH
+}
+
 @(private = "file")
 sky_draw :: proc(which: int) {
 	wide_sky.drawing = cpu.host_wide != 0
@@ -115,6 +128,9 @@ sky_draw :: proc(which: int) {
 @(private = "file")
 cloud_draw :: proc() {
 	wide_sky.drawing, wide_sky.clouds = cpu.host_wide != 0, true
+	if wide_sky.drawing {
+		wide_sky.clouds_at = cpu.vblanks()
+	}
 	wide_sky.cloud_draw()
 	wide_sky.drawing, wide_sky.clouds = false, false
 }
