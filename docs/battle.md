@@ -1106,19 +1106,33 @@ are likely but not sure to stay consecutive.
 ### Auto battle
 
 `qol/auto_battle.odin` (`[battle] auto_start`, the AUTO touch button, F3):
-while it is on, the party's input is played through the game's own menu with
-presses, not written into the records. When `party_chooses` (phase 1 of
-0x8011ded4, overlay 0x33 in place) and the command window waits (step 0, menu
-2), the command cursor byte (+15, kept per member, so it may rest on Special
-or Guard) is put on 0 (Attack) and Confirm is pulsed (3 vblanks of every 8,
-as autoplay does); once the window is gone and the cursor still reads 0 the
-pulses go on through Attack's target step, which takes the target the game
-offers. The Charge/Escape page (menu 3, cursor 4 or 5) and a list begun by
-hand (cursor not 0) get Cancel, so Auto never escapes or casts. In phase 5,
-the message after the last blow ("You won a great victory!"), which waits for
-a press, Confirm is pulsed too; the results then go on by themselves with
-`quick_victory` (BTLEND, phase 7). Each battle starts as `auto_start` says,
-whatever the last one ended on.
+the game's own Charge, chosen for the party. Charge is the first command of
+the second page (R1 held at the command window brings the page out, menu 3
+with the cursor on 4, Escape is 5). Confirm on it commits every member at once
+(`done` 3 at 0x8011ded4+7) and sets bit 0 of the u32 at 0x8011ded4+24; the
+rounds then run with no command input, round after round, until a cancel
+button is pressed: the flag clears, the phase goes 4 then 1 and the menu is
+back (measured on a boss fight under `BOF4_CHEAT=hp`: Charge held for 5000
+presents; Circle and Triangle at present about 5280 gave the menu back at
+5500; a Square press did nothing).
+
+Auto plays that menu with presses, so nothing is written into the records.
+When `party_chooses` (phase 1, overlay 0x33 in place) and the command window
+waits (step 0, menu 2), R1 is held (`press_for`, 2 vblanks a call); once the
+page is out (menu 3, cursor 4 or 5) the cursor byte (+15) is set to 4 if it
+rests on Escape and Confirm is pulsed (3 vblanks of every 8, as autoplay
+does). A command begun by hand (step +1 not 0, a target or a list) gets Cancel,
+so Auto never casts or uses something nobody chose. In phase 5, the message
+after the last blow ("You won a great victory!"), which waits for a press,
+Confirm is pulsed too; the results then go on by themselves with
+`quick_victory` (BTLEND, phase 7).
+
+The level is 0 (off), 1, 2 or 3, stepped by the button and F3. With it on the
+battle runs at that many times real time (`speed_follow_mode`, in place of
+`[battle] speed`). Turned off while a Charge runs (flag set), Cancel is pressed
+until the phase leaves the round (2..4), which hands the menu back at the next
+round's input. Each battle starts at `auto_start` (0..3, the older `true` and
+`false` read as 1 and 0), whatever the last one ended on.
 
 ### Combo command
 

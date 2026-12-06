@@ -50,6 +50,10 @@ speed_follow_mode :: proc() {
 	speed := 1.0
 	if cpu.lhu(GAME_MODE) == MODE_BATTLE {
 		speed = config.battle_speed
+		// Auto battle runs at its own level, in place of the setting.
+		if level, on := auto_battle_speed(); on {
+			speed = level
+		}
 	} else if minigame_resident() {
 		speed = config.minigame_speed
 	}

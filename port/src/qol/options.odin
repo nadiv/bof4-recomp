@@ -93,6 +93,8 @@ Option :: struct {
 	desktop:      bool,
 	// A phone's only: the on-screen pad's and what goes with it.
 	mobile:       bool,
+	// A count whose 0 reads as Off.
+	zero_off:     bool,
 }
 
 // Most options on one page. Android's Display page has 11 (3 mobile-only +
@@ -125,7 +127,7 @@ options_init :: proc() {
 		{page = .Field, section = "battle", key = "combo_mastery", label = "Combo training", help = "Combos performed chain more often, then always", value = &config.battle_combo_mastery},
 		{page = .Field, section = "move", key = "instant_start", label = "Quick start", help = "Walk on the first frame held", value = &config.move_instant_start},
 		{page = .Battle, section = "battle", key = "speed", label = "Speed", help = "Real-time speed of battles", value = &config.battle_speed, lo = 1, hi = MAX_SPEED, step = 0.5, format = "x%.1f"},
-		{page = .Battle, section = "battle", key = "auto_start", label = "Auto start", help = "Each battle starts on Auto; F3 toggles it", value = &config.battle_auto_start},
+		{page = .Battle, section = "battle", key = "auto_start", label = "Auto start", help = "Battles start on Auto (Charge) at 1x-3x speed", value = &config.battle_auto_start, lo = 0, hi = AUTO_LEVELS, step = 1, format = "%.0fx", zero_off = true},
 		{page = .Battle, section = "battle", key = "quick_turns", label = "Quick turns", help = "No wait between actions", value = &config.battle_quick_turns},
 		{page = .Battle, section = "battle", key = "quick_idle", label = "Quick idle", help = "No wait while a round only idles", value = &config.battle_quick_idle},
 		{page = .Battle, section = "battle", key = "quick_victory", label = "Quick victory", help = "Short counts; results go on by themselves", value = &config.battle_quick_victory},
@@ -266,6 +268,9 @@ option_text :: proc(o: Option) -> string {
 		}
 		return fmt.tprintf(o.format, o.percent ? v^ * 100 : v^)
 	case ^int:
+		if o.zero_off && v^ == 0 {
+			return "Off"
+		}
 		return fmt.tprintf(o.format, f64(v^))
 	}
 	return ""

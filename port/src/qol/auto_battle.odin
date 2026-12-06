@@ -1,19 +1,26 @@
-// Auto battle (not a game feature): while it is on, every member who has to
-// choose attacks, so a fight (or a grind) goes by without a press.
+// Auto battle (not a game feature): the game's own Charge command, chosen for
+// the player, at a battle speed of 1x, 2x or 3x, or off.
 //
-// It plays the game's own menu rather than writing the choice: the command
-// cursor is put on Attack and Confirm is pulsed through the command window and
-// the target step, so AP, the cursors kept per member and the target the game
-// picks stay the game's. The round runs as it does. The message after the last
-// blow ("You won a great victory!") waits for a press, so Auto presses it, and
-// the results go on from there by themselves with `quick_victory` (victory.odin);
-// without it they wait for the player.
+// Charge is the second command page's first command (hold R1 at the command
+// window, Charge over Escape): the whole party then fights on its own, round
+// after round, until a cancel button is pressed (docs/battle.md, "Auto
+// battle"). Auto plays that menu with presses, so the game does the choosing
+// and the fighting; nothing is written into its records. The page key (R1) is
+// held and Confirm is pulsed once the page is out; the cursor is put on Charge
+// if it rests on Escape.
 //
-// Turned on and off by the AUTO touch button (touch_ui.odin), F3, or the
-// config's [battle] auto_start, which starts every battle on it. Turning it
-// off hands the menu back on the next vblank. A command the player began by
-// hand (a spell list left open when Auto came on) is backed out of, not
-// confirmed, so Auto never casts or uses something nobody chose.
+// The level is 0 (off), 1, 2 or 3: with it on the battle runs at that many
+// times real time (speed.odin), in place of the Speed setting. The AUTO touch
+// button and F3 step through off, 1x, 2x, 3x; `[battle] auto_start` starts
+// every battle on a level. Turning Auto off while a Charge runs cancels it, so
+// the menu is the player's again at the next round.
+//
+// The message after the last blow ("You won a great victory!") waits for a
+// press, so Auto presses it, and the results go on from there by themselves
+// with `quick_victory` (victory.odin); without it they wait for the player.
+// A command the player began by hand (a target or a list left open when Auto
+// came on) is backed out of, not confirmed, so Auto never casts or uses
+// something nobody chose.
 package qol
 
 import sdl "vendor:sdl2"
@@ -23,13 +30,26 @@ import host "ps:psx/host"
 
 import "ps:core"
 
+// The levels past off: Auto at 1x, 2x and 3x.
+@(private)
+AUTO_LEVELS :: 3
+
 @(private = "file")
-INPUT_COMMAND :: 15 // the command cursor, 0 Attack
+INPUT_COMMAND :: 15 // the command cursor
 @(private = "file")
-COMMAND_ATTACK :: 0
-// BATTLE_STATE's phase while the victory message waits.
+INPUT_STEP :: 1 // 0 at the command window, else a command's own step
+@(private = "file")
+INPUT_FLAGS_WORD :: 24 // u32; bit 0 is set while a Charge runs
+@(private = "file")
+CHARGE_FLAG :: 1
+// BATTLE_STATE's phase while the victory message waits, and the span in which
+// a round plays (2 and 4 are the steps before and after it).
 @(private = "file")
 PHASE_WON :: 5
+@(private = "file")
+PHASE_ROUND_FIRST :: 2
+@(private = "file")
+PHASE_ROUND_LAST :: 4
 
 // Confirm is held PULSE_ON of every PULSE vblanks, as autoplay's is: the
 // game reads a press, so a held button would take one step only.
@@ -39,12 +59,17 @@ PULSE :: 8
 PULSE_ON :: 3
 
 @(private = "file")
+LEVEL_TEXT := [AUTO_LEVELS + 1]string{"Auto battle: off", "Auto battle: 1x", "Auto battle: 2x", "Auto battle: 3x"}
+
+@(private = "file")
 auto_battle: struct {
-	on:       bool,
+	level:    int,
 	// A battle was running at the last vblank.
 	seen:     bool,
 	// F3 went down, noted on the window's thread.
 	toggle:   bool,
+	// Auto went off during a Charge: cancel until the round ends.
+	release:  bool,
 	ticker:   int,
 	next_key: proc(k: sdl.KeyboardEvent) -> bool,
 }
@@ -56,8 +81,8 @@ auto_battle_init :: proc() -> bool {
 	return true
 }
 
-// host.key_hook: F3 toggles; any other key goes on to the hook before it (the
-// map editor's F4).
+// host.key_hook: F3 steps the level; any other key goes on to the hook before
+// it (the map editor's F4).
 @(private = "file")
 auto_battle_key :: proc(k: sdl.KeyboardEvent) -> bool {
 	if k.keysym.scancode != .F3 {
@@ -69,23 +94,31 @@ auto_battle_key :: proc(k: sdl.KeyboardEvent) -> bool {
 	return true
 }
 
-// Whether the battle is on Auto, for the touch button's caption.
+// The level, 0 off, for the touch button's caption.
 @(private)
-auto_battle_on :: proc() -> bool {
-	return auto_battle.on
+auto_battle_level :: proc() -> int {
+	return auto_battle.level
 }
 
-// The AUTO touch button, and F3.
+// The battle's speed while Auto is on, and whether it is.
 @(private)
-auto_battle_toggle :: proc() {
+auto_battle_speed :: proc() -> (speed: f64, on: bool) {
+	return f64(auto_battle.level), auto_battle.level > 0
+}
+
+// The AUTO touch button, and F3: off, 1x, 2x, 3x, off.
+@(private)
+auto_battle_step :: proc() {
 	if cpu.lhu(GAME_MODE) != MODE_BATTLE {
 		return
 	}
-	auto_battle.on = !auto_battle.on
+	auto_battle.level = (auto_battle.level + 1) % (AUTO_LEVELS + 1)
 	auto_battle.ticker = 0
-	host.osd_toast(auto_battle.on ? "Auto battle: on" : "Auto battle: off")
+	// Off during a Charge: the game goes on charging until told otherwise.
+	auto_battle.release = auto_battle.level == 0 && cpu.lbu(BATTLE_STATE + INPUT_FLAGS_WORD) & CHARGE_FLAG != 0
+	host.osd_toast(LEVEL_TEXT[auto_battle.level])
 	if .Game in core.trace.active {
-		core.tracef(.Game, "auto battle: %v", auto_battle.on)
+		core.tracef(.Game, "auto battle: level %d", auto_battle.level)
 	}
 }
 
@@ -95,17 +128,25 @@ auto_battle_vblank :: proc() {
 	if in_battle != auto_battle.seen {
 		// Each battle begins as the setting says, however the last one ended.
 		auto_battle.seen = in_battle
-		auto_battle.on = in_battle && config.battle_auto_start
+		auto_battle.level = in_battle ? config.battle_auto_start : 0
+		auto_battle.release = false
 		auto_battle.ticker = 0
 	}
 	if auto_battle.toggle {
 		auto_battle.toggle = false
-		auto_battle_toggle()
+		auto_battle_step()
 	}
-	if !in_battle || !auto_battle.on {
+	if !in_battle {
 		return
 	}
-	if cpu.lbu(BATTLE_STATE) == PHASE_WON {
+	phase := cpu.lbu(BATTLE_STATE)
+	if auto_battle.level == 0 {
+		if auto_battle.release {
+			cancel_charge(phase)
+		}
+		return
+	}
+	if phase == PHASE_WON {
 		auto_battle.ticker += 1
 		pulse(button_of(.Confirm))
 		return
@@ -114,25 +155,35 @@ auto_battle_vblank :: proc() {
 		return
 	}
 	auto_battle.ticker += 1
-	cursor := cpu.lbu(BATTLE_STATE + INPUT_COMMAND)
 	switch {
 	case at_second_page():
-		// Charge and Escape: never Auto's choice. Back to the first page.
-		pulse(button_of(.Cancel))
-	case at_command_window():
-		if cursor != COMMAND_ATTACK {
-			// The cursor is kept per member, and may rest on Special or Guard.
-			cpu.sb(BATTLE_STATE + INPUT_COMMAND, COMMAND_ATTACK)
+		// Charge and Escape: keep the page out, put the cursor on Charge and
+		// take it.
+		host.press_for(host.PAD_R1, 2)
+		if cpu.lbu(BATTLE_STATE + INPUT_COMMAND) != CHARGE {
+			cpu.sb(BATTLE_STATE + INPUT_COMMAND, CHARGE)
 			return
 		}
 		pulse(button_of(.Confirm))
-	case cursor == COMMAND_ATTACK:
-		// Attack's target step: take the one the game offers.
-		pulse(button_of(.Confirm))
-	case:
-		// A list begun by hand: leave it.
+	case at_command_window():
+		// The page key is held, as a thumb on R1 would.
+		host.press_for(host.PAD_R1, 2)
+	case cpu.lbu(BATTLE_STATE + INPUT_STEP) != 0:
+		// A command begun by hand: leave it.
 		pulse(button_of(.Cancel))
 	}
+}
+
+// Cancel presses while a Charge runs, until the game gives the menu back (the
+// next round's input) or the round is over.
+@(private = "file")
+cancel_charge :: proc(phase: u32) {
+	charging := cpu.lbu(BATTLE_STATE + INPUT_FLAGS_WORD) & CHARGE_FLAG != 0
+	if !charging || phase < PHASE_ROUND_FIRST || phase > PHASE_ROUND_LAST {
+		auto_battle.release = false
+		return
+	}
+	host.press_for(button_of(.Cancel), 2)
 }
 
 @(private = "file")
