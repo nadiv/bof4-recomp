@@ -520,7 +520,7 @@ Quad_Draw :: struct {
 	both_sides:  bool,
 	colour_cost: u64, // cycles of the pass's own colour and texel code, spent once the quad has a packet
 	// A tile the wide picture's window added on the camera's side
-	// (window_added): it stays off the 4:3 picture.
+	// (window_added): it only fills what is left empty beside the 4:3 picture.
 	added:       bool,
 }
 
@@ -764,9 +764,9 @@ tiles_draw_native :: proc() {
 // A wide picture grows the fixed view's tile window (third_person's
 // wide_radii). What that adds on the camera's side of the window's centre may
 // stand in front of the scene the game frames: the near wall of the crater
-// Nina climbs into covered its floor. Such a tile is drawn only to fill the
-// wide picture: beside the 4:3 one as it lies, across that one's edge behind
-// everything where its middle is beside it, and otherwise not at all.
+// Nina climbs into covered its floor. Such a tile only fills what the game's
+// own leave empty beside that picture: it is drawn behind everything, and not
+// at all when its middle lies on the 4:3 picture.
 @(private = "file")
 Tile_Window :: struct {
 	grown:   bool,
@@ -1021,12 +1021,10 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 				x := i32(i16(u16(s)))
 				lo, hi = min(lo, x), max(hi, x)
 			}
-			if lo < SCREEN_W && hi > 0 { // some of it on the 4:3 picture
-				if lo + hi >= 0 && lo + hi <= 2 * SCREEN_W {
-					return .Culled // most of it
-				}
-				d.far = true
+			if lo + hi >= 0 && lo + hi <= 2 * SCREEN_W {
+				return .Culled // its middle is on the 4:3 picture
 			}
+			d.far = true
 		}
 	} else if !(world ? world_may_show(at) : quad_may_show(sxy, sz)) {
 		return .Culled
