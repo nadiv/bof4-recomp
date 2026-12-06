@@ -10,6 +10,8 @@ SLOT_GAME :: 0x8018d800 // SYSTEM/GAME.EMI, id 0x0e: main loop, item/skill/growt
 SLOT_MENU :: 0x801aa000 // menus, and the battle glue (BWORLD, id 0x32)
 SLOT_ENGINE :: 0x801cc800 // FLD_MAIN (id 0x0f), and battle command/move/end 0x33..0x36
 BATTLE_ID :: 0x32 // the battle glue in SLOT_MENU; an overlay's first word is its id
+SLOT_WORLD :: 0x801f0800 // the world map's overlay (id 0x229), and others
+WORLD_ID :: 0x229
 
 // Game state.
 GAME_MODE :: 0x80114850 // u16: 1 loading, 2 field, 4 event, 5 battle, 6 camera turn, 7 shop

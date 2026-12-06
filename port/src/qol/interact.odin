@@ -34,10 +34,6 @@ TURNS :: 5
 // at substate 1. The "?" goes away by itself; the "!" stays until Confirm, so
 // without a button for it a touch screen cannot go on.
 @(private = "file")
-SLOT_WORLD :: 0x801f0800
-@(private = "file")
-WORLD_ID :: 0x229
-@(private = "file")
 WORLD_STAND :: 0x801f17d0
 @(private = "file")
 WORLD_ROAD :: 0x801f37fc
