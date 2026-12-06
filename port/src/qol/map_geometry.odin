@@ -524,6 +524,9 @@ Quad_Draw :: struct {
 	// packets carry scene.MARGIN_TAG), so it fills what is left empty beside
 	// the 4:3 picture and never touches the picture itself.
 	added:       bool,
+	// quad_draw's report: the quad passed the screen tests but both its
+	// triangles face away from the lens.
+	turned:      bool,
 }
 
 // The drawing state as the scratchpad holds it.
@@ -596,9 +599,17 @@ events :: #force_inline proc() {
 	}
 }
 
+// The tiles with polygons only whose polygons were all turned away from the
+// lens, though some were on the screen: the cells of the map, for floor_extend.
+@(private = "file")
+turned_cells: [512][2]i32
+@(private = "file")
+turned_count: int
+
 @(private = "file")
 tiles_draw_native :: proc() {
 	sc := &cpu.scratch
+	turned_count = 0
 	events()
 	spend(0x80143930, 0x8014393c) // LAYER_TILES_DRAW calls pass 1
 	d := quad_draw_begin()
@@ -702,6 +713,7 @@ tiles_draw_native :: proc() {
 				}
 				spend(0x80144950, 0x80144968)
 				visits += 1
+				turned, drawn := 0, 0
 				for k := count; k > 0; k -= 1 {
 					if k != count {
 						events()
@@ -721,7 +733,9 @@ tiles_draw_native :: proc() {
 					d.colour_cost = cost(0x80144f68, 0x8014505c)
 					switch quad_draw(&d, TILE_QUAD) {
 					case .Culled:
+						turned += int(d.turned)
 					case .Tail:
+						drawn += 1
 						spend(0x80144794, 0x80144794)
 					case .Out_Of_Packets:
 						break pass2
@@ -729,6 +743,10 @@ tiles_draw_native :: proc() {
 					spend(0x801455c0, 0x801455e0)
 					visits += 1
 					poly_at += size_of(Map_Poly)
+				}
+				if turned > 0 && drawn == 0 && raw[0] & TILE_GROUND == 0 && turned_count < len(turned_cells) {
+					turned_cells[turned_count] = {i32(run.x) + i32(run.count - n), i32(run.z)}
+					turned_count += 1
 				}
 				if count > 0 {
 					spend(0x801455e4, 0x801455e4)
@@ -863,7 +881,8 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // only (scene.MARGIN_TAG).
 //
 // A tile's floor is its heightfield quad; a tile with polygons only (the
-// slopes at the top of the crater's hole) gives its lowest big polygon.
+// slopes at the top of the crater's hole) gives its lowest big polygon, and
+// that floor is drawn in the margins under the tile's own polygons too.
 //
 // On the camera's side of the window the floor goes on any way. On the far
 // side only sideways: forward past the far edge is the horizon, where the sky
@@ -905,10 +924,11 @@ Floor_State :: enum u8 {
 
 @(private = "file")
 Floor_Cell :: struct {
-	tile:  Map_Tile,
-	quad:  Floor_Quad,
-	state: Floor_State,
-	round: u8, // the round that made a Floor cell
+	tile:   Map_Tile,
+	quad:   Floor_Quad,
+	state:  Floor_State,
+	round:  u8, // the round that made a Floor cell
+	turned: bool, // a tile whose polygons all face away (turned_cells)
 }
 
 @(private = "file")
@@ -1033,6 +1053,11 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 	if hi.x < 0 {
 		return
 	}
+	for t in turned_cells[:turned_count] {
+		if c := floor_cell(w, t.x, t.y); c != nil && c.state == .Tile {
+			c.turned = true
+		}
+	}
 	lo, hi = {max(lo.x - FLOOR_REACH, 0), max(lo.y - FLOOR_REACH, 0)}, {min(hi.x + FLOOR_REACH, FLOOR_SPAN - 1), min(hi.y + FLOOR_REACH, FLOOR_SPAN - 1)}
 	defer for gz in lo.y ..= hi.y {
 		floor_cells[gz] = {}
@@ -1100,7 +1125,13 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 	for gz in lo.y ..= hi.y {
 		for gx in lo.x ..= hi.x {
 			c := &floor_cells[gz][gx]
-			if c.state != .Floor {
+			// A tile with polygons only, all turned away (the back of a cliff),
+			// has its own floor drawn under them: the margin would show the
+			// sky through the map.
+			if c.turned {
+				floor_resolve(c)
+			}
+			if c.state != .Floor && !(c.turned && c.state == .Source) {
 				continue
 			}
 			if int(d.count) + FLOOR_RESERVE > int(d.budget) {
@@ -1241,6 +1272,7 @@ world_turn :: proc(a, b, c: [3]f32) -> i32 {
 // of the code up to the caller's tail (see Quad_End).
 @(private = "file")
 quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
+	d.turned = false
 	xy :: #force_inline proc(v: [3]i16) -> u32 {return u32(u16(v[0])) | u32(u16(v[1])) << 16}
 	gte.data_write(0, xy(d.v[0]))
 	gte.data_write(1, u32(u16(d.v[0][2])))
@@ -1318,10 +1350,12 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 		spend(q.back + 0x10, q.back + 0x1c)
 		if turn1 >= 0 {
 			if q.sides[0] == 0 {
+				d.turned = true
 				return .Culled
 			}
 			spend(q.sides[0], q.sides[1])
 			if !d.both_sides {
+				d.turned = true
 				return .Culled
 			}
 		}
