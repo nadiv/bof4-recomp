@@ -338,6 +338,12 @@ trace ("pass read VRAM it did not draw"); the town replay has none. Room
 passes nested in an in-between pass inherit this; room passes in real
 frames draw both. Whole pass: 3.3 to 2.0 ms, frames identical.
 
+In the wide picture, a screen grab (a copy of the buffer being drawn into
+texture memory, ps-recomp `wide_grab`) takes the columns past the
+console's from the wide buffer's margins, in real frames and passes alike,
+and in a pass takes the rest from it too, so it is no such read. BOF4's
+see-through dragon (map 040d) draws itself with one.
+
 The GL target (since removed) kept up to 9 GPU copies of VRAM (`gl_vram_use`),
 each with its own shadow; the rest of this paragraph describes it. A door pass swaps in its
 room's VRAM and names it (`vram_world`), and checkpoint restore names the
