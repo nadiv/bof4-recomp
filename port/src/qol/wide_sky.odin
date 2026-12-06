@@ -5,6 +5,11 @@
 // and a fill above the panorama. Each stops short of a wide picture's sides,
 // so as the game commits them the pieces that continue them are committed
 // beside them, in the same layer.
+//
+// The crater's sky (CLOUD_SKY, map 040d) is a still picture of sprites, clouds
+// over bands of a 16x16 tile, 320 columns of a picture that repeats every 256.
+// Each sprite's share of the margins is committed after it, from one period on
+// or back, so it draws with the same texture page and window.
 package qol
 
 import "core:fmt"
@@ -17,6 +22,15 @@ import cpu "ps:psx/cpu"
 SKY_DRAWS := [2]struct {
 	at, slot, overlay: u32,
 }{{0x801f199c, 0x801f0800, 0x243}, {0x801f94c8, 0x801f8800, 0x276}}
+// The crater's, in map 040d's area code.
+@(private = "file")
+CLOUD_SKY :: 0x801f2804
+@(private = "file")
+CLOUD_SLOT :: 0x801f0800
+@(private = "file")
+CLOUD_OVERLAY :: 0x10c
+@(private = "file")
+CLOUD_PERIOD :: 256
 
 // GP0 codes of the pieces, less the blend bits.
 @(private = "file")
@@ -56,6 +70,8 @@ PRIM_CODE :: 7
 @(private = "file")
 SPRITE_X :: 8
 @(private = "file")
+SPRITE_U :: 12
+@(private = "file")
 SPRITE_W :: 16
 @(private = "file")
 QUAD_X := [4]u32{8, 16, 24, 32}
@@ -63,8 +79,10 @@ QUAD_X := [4]u32{8, 16, 24, 32}
 @(private = "file")
 wide_sky: struct {
 	draws:        [2]cpu.Func_Proc,
+	cloud_draw:   cpu.Func_Proc,
 	commit:       cpu.Func_Proc,
-	drawing:      bool, // inside one of SKY_DRAWS, for a wide picture
+	drawing:      bool, // inside one of the sky draws, for a wide picture
+	clouds:       bool, // that one is CLOUD_SKY
 	// The pieces committed so far, and the last texture page's primitive.
 	sprites:      int,
 	mode:         u32,
@@ -73,12 +91,13 @@ wide_sky: struct {
 @(private)
 wide_sky_init :: proc() -> bool {
 	hooks := [2]cpu.Func_Proc{proc() {sky_draw(0)}, proc() {sky_draw(1)}}
-	ok: [3]bool
+	ok: [4]bool
 	for d, i in SKY_DRAWS {
 		wide_sky.draws[i], ok[i] = cpu.hook_overlay(d.at, d.slot, d.overlay, hooks[i])
 	}
 	wide_sky.commit, ok[2] = cpu.hook(PRIM_COMMIT, sky_commit)
-	if ok != {true, true, true} {
+	wide_sky.cloud_draw, ok[3] = cpu.hook_overlay(CLOUD_SKY, CLOUD_SLOT, CLOUD_OVERLAY, cloud_draw)
+	if ok != {true, true, true, true} {
 		fmt.eprintf("qol: wide sky functions not found %v\n", ok)
 		return false
 	}
@@ -91,6 +110,13 @@ sky_draw :: proc(which: int) {
 	wide_sky.sprites, wide_sky.mode = 0, 0
 	wide_sky.draws[which]()
 	wide_sky.drawing = false
+}
+
+@(private = "file")
+cloud_draw :: proc() {
+	wide_sky.drawing, wide_sky.clouds = cpu.host_wide != 0, true
+	wide_sky.cloud_draw()
+	wide_sky.drawing, wide_sky.clouds = false, false
 }
 
 @(private = "file")
@@ -112,6 +138,12 @@ sky_commit :: proc() {
 	wide_sky.commit()
 	if cpu.lw(SPRITE_PACKETS) == prim {
 		return // pool full: the game dropped the piece
+	}
+	if wide_sky.clouds {
+		if size == SPRITE_BYTES && code & 0xfc == CODE_SPRITE {
+			cloud_continue(layer, prim, margin)
+		}
+		return
 	}
 	switch {
 	case size == MODE_BYTES && code == CODE_MODE:
@@ -140,6 +172,28 @@ sky_commit :: proc() {
 			}
 			commit(layer, QUAD_BYTES)
 		}
+	}
+}
+
+// Commit what a wide picture shows of cloud sky sprite `prim` beyond the
+// console's: left of it the columns a period on, right of it a period back.
+@(private = "file")
+cloud_continue :: proc(layer, prim: u32, margin: i32) {
+	x := i32(i16(cpu.lhu(prim + SPRITE_X)))
+	w := i32(cpu.lhu(prim + SPRITE_W))
+	u := i32(cpu.lbu(prim + SPRITE_U))
+	// The picture's columns each margin repeats, and how far they move.
+	sides := [2][2]i32{{CLOUD_PERIOD - margin, -CLOUD_PERIOD}, {SCREEN_W - CLOUD_PERIOD, CLOUD_PERIOD}}
+	for side in sides {
+		lo, hi := max(x, side[0]), min(x + w, side[0] + margin)
+		if lo >= hi {
+			continue
+		}
+		at := add_copy(layer, prim, SPRITE_BYTES, false)
+		cpu.sh(at + SPRITE_X, u32(lo + side[1]))
+		cpu.sh(at + SPRITE_W, u32(hi - lo))
+		cpu.sb(at + SPRITE_U, u32(u + lo - x))
+		commit(layer, SPRITE_BYTES)
 	}
 }
 
