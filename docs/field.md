@@ -377,12 +377,16 @@ and a follower whose step there `PASSABLE` refused went back and forth
 between the two cells `CHOOSE_STEP` tries beside it (on 0414.2 from 22,23:
 19,26 and 20,27 for 400 presents) until the off-screen rule moved it.
 Rounding the position at the push fixed the warps but named the cell the
-leader was entering, so a stopped follower stood on the leader. The push
-therefore takes the cell the leader was in when its frame began
+leader was entering, so a stopped follower stood on the leader. After a free
+move the push therefore takes the cell the leader was in when its frame began
 (`free.cell`, set by `free_stand`), the cell a grid step starts from: a
-stopped follower stands one cell behind. Headless, on 0414.2 with the stick
-walk and d-pad walk: the median gap at a stop is 0.97 cells (grid 1.41, main
-1.05, the rounded push 0.44), and the warps are gone.
+stopped follower stands one cell behind. Every other push takes the leader's
+own cell: a load and a map change push once before `STAND` has run there, and
+the engine's own steps (a bound exit, a diagonal gap) start on their cell.
+Taking `free.cell` for those put the unset cell 0,0 on the trail after a load
+of 0414.2, and the follower walked towards it until it warped. Headless from
+that load, over a long stick walk: no warps and at most 2.9 cells between the
+two (before the free-walking trail fix, warps and up to 10.5).
 
 ## Exits
 

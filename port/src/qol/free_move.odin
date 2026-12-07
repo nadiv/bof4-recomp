@@ -236,7 +236,9 @@ free: struct {
 	still: int,
 	// The cell the leader was in when this frame's STAND began, before its
 	// move: the cell a step starts from, as the grid's trail records it.
-	cell: Cell,
+	// `moved` says this frame's STAND went on to a free move.
+	cell:  Cell,
+	moved: bool,
 }
 
 @(private)
@@ -261,9 +263,12 @@ exit_check :: proc() {
 	free.exit_check()
 }
 
-// a0 = object. The leader in free control pushes the cell it started this
-// frame in (free.cell), which is the cell a step starts from on the grid;
-// scenes and other objects are left as they are.
+// a0 = object. After a free move the leader pushes the cell it started this
+// frame in (free.cell), which is the cell a step starts from on the grid. Any
+// other push has the leader on that cell already: a load or a map change,
+// before STAND has run there, or a step the engine walks itself (a bound exit,
+// a diagonal gap). free.cell is unset or old then, and a follower steered to
+// it until it warped. Scenes and other objects are left as they are.
 @(private = "file")
 trail_push :: proc() {
 	obj := cpu.state.r[4]
@@ -273,7 +278,17 @@ trail_push :: proc() {
 	}
 	pos := obj + OBJ_POS
 	x, z := i32(cpu.lw(pos + POS_X)), i32(cpu.lw(pos + POS_Z))
-	set_xz(pos, free.cell.x * CELL, free.cell.y * CELL)
+	cell := Cell{cell_of(x), cell_of(z)}
+	// A free move ends in the same cell or a neighbour, so anything further
+	// is left over from before a map change.
+	if free.moved && abs(free.cell.x - cell.x) <= 1 && abs(free.cell.y - cell.y) <= 1 {
+		cell = free.cell
+	}
+	free.moved = false
+	if .Game in core.trace.active {
+		core.tracef(.Game, "free: trail %d,%d", cell.x, cell.y)
+	}
+	set_xz(pos, cell.x * CELL, cell.y * CELL)
 	free.trail_push()
 	set_xz(pos, x, z)
 }
@@ -316,6 +331,7 @@ free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
 	pos := obj + OBJ_POS
 	x, z := i32(cpu.lw(pos + POS_X)), i32(cpu.lw(pos + POS_Z))
 	free.cell = {cell_of(x), cell_of(z)}
+	free.moved = false
 	set_xz(pos, cell_origin(x), cell_origin(z))
 	state := cpu.lbu(obj + OBJ_STATE)
 	stand()
@@ -368,6 +384,7 @@ free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
 	if !ok {
 		return
 	}
+	free.moved = true
 	move(obj, degrees)
 }
 
