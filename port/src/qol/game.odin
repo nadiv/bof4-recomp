@@ -64,6 +64,10 @@ FRAME_END :: 0x80139ba8 // links the layer chains into the ordering table
 FRAME_END_RET :: 0x801397c0 // the return address of the main loop's FRAME_END call
 FIELD_DRAW :: 0x801cccbc // FLD_MAIN: map draw for the field frame
 SCENE_DRAW :: 0x801420a4 // objects, sprites and map layers
+// In SCENE_DRAW, once the objects' sprites are in: starts the map's packet
+// count over, before the map's layers and their models are drawn.
+MODELS_LIST_DRAW :: 0x8014316c
+MODEL_OBJECTS_DRAW :: 0x80145958 // after the map: the objects listed as models
 // `jal SCENE_DRAW`, the instruction a frame body places right after its
 // first draw call (the scene render's own delay slot follows it).
 JAL_SCENE_DRAW :: 0x0c000000 | (SCENE_DRAW & 0x0fffffff) >> 2

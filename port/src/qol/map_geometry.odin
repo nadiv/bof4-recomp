@@ -362,6 +362,8 @@ map_layer_spans :: proc(spans: ^[8][2]u32) -> (n: int) {
 map_geometry: struct {
 	tiles_draw: cpu.Func_Proc,
 	models_draw: cpu.Func_Proc,
+	frame_start: cpu.Func_Proc,
+	objects_draw: cpu.Func_Proc,
 	check:      bool, // BOF4_MAPCHECK: run both drawings and compare
 	charge:     bool, // BOF4_MAPCHECK: native passes charge the game's cycles
 	checked:    int,
@@ -375,10 +377,50 @@ map_geometry: struct {
 map_geometry_init :: proc() -> bool {
 	map_geometry.tiles_draw = cpu.hook(LAYER_TILES_DRAW, map_tiles_draw) or_return
 	map_geometry.models_draw = cpu.hook(MODELS_DRAW, map_models_draw) or_return
+	map_geometry.frame_start = cpu.hook(MODELS_LIST_DRAW, map_frame_start) or_return
+	map_geometry.objects_draw = cpu.hook(MODEL_OBJECTS_DRAW, map_objects_draw) or_return
 	map_geometry.check = os.get_env("BOF4_MAPCHECK", context.temp_allocator) != ""
 	map_geometry.charge = map_geometry.check
 	floors.dump_dir = os.get_env("BOF4_FLOORDUMP", context.allocator)
 	return true
+}
+
+// The floor continuation (floor_extend) may take only packets the game's own
+// drawing leaves spare. The model objects are drawn after the tiles, so what
+// they will need is not known while the floor is: it is measured instead. The
+// count after them says how much of the budget the frame left, and the next
+// frame's floor is cut to leave FLOOR_SPARE of it. The dragon summoned over
+// the forest takes 208 packets and the floor had left it 190: its tail, drawn
+// last, was gone. In-between pictures (inbetween_replaying) rewind the game's
+// memory but not this, so they take their frame's limit and measure nothing.
+@(private = "file")
+FLOOR_SPARE :: 32
+@(private = "file")
+floor_share: struct {
+	most:   int, // the floor packets a drawing of this frame may take
+	taken:  int, // those this drawing has taken
+	last:   int, // those the game's own frame took
+	total:  int, // that frame's count after its model objects; 0 if it drew none
+	budget: int, // and its budget
+}
+
+@(private = "file")
+map_frame_start :: proc() {
+	s := &floor_share
+	if !inbetween_replaying {
+		s.most = s.total == 0 ? max(int) : max(s.last + s.budget - s.total - FLOOR_SPARE, 0)
+		s.total, s.last = 0, 0
+	}
+	s.taken = 0
+	map_geometry.frame_start()
+}
+
+@(private = "file")
+map_objects_draw :: proc() {
+	map_geometry.objects_draw()
+	if !inbetween_replaying {
+		floor_share.total, floor_share.budget = int(sc_u16(SC_COUNT)), int(sc_u16(SC_BUDGET))
+	}
 }
 
 // The optional per-polygon helpers read the game's own working words, so
@@ -920,7 +962,10 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // Nor does it go on under a still sky (wide_sky_still): the margins have the
 // scene's own backdrop there, and as the camera climbed the night canyon's
 // cliffs to the moon, the cliff tops' floor went on flat into it as dark
-// planks across the sky.
+// planks across the sky. The dragon's summon over the forest is such a sky
+// too: the floor stood in it as dark blocks.
+//
+// It takes only packets the game's drawing leaves spare (floor_share).
 @(private = "file")
 FLOOR_SPAN :: 64 // cells across the grid, centred on the window
 @(private = "file")
@@ -1291,7 +1336,7 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 			if c.state != .Floor && !(c.turned && c.state == .Source) {
 				continue
 			}
-			if int(d.count) + FLOOR_RESERVE > int(d.budget) {
+			if int(d.count) + FLOOR_RESERVE > int(d.budget) || floor_share.taken >= floor_share.most {
 				return
 			}
 			x, z := u16(i16((w.x + gx - half) << 8 - 64)), u16(i16((w.z + gz - half) << 8 - 64))
@@ -1306,7 +1351,12 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 			if floor_hidden(d, lens) {
 				continue
 			}
+			before := d.count
 			quad_draw(d, TILE_QUAD)
+			floor_share.taken += int(d.count - before)
+			if !inbetween_replaying {
+				floor_share.last += int(d.count - before)
+			}
 		}
 	}
 }
