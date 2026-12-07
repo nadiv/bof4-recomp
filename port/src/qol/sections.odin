@@ -1314,15 +1314,17 @@ neighbours :: proc(section: u32, list: ^[MAX_NEIGHBOURS]Neighbour) -> int {
 		}
 		at := here + gap * d - there
 		quad := door(p, here, y)
-		// A doorway the section shades dark, into a neighbour lit on the
-		// other side, leads nowhere this section shows. The cave off the
-		// night canyon (0414.3) fades its floor to black at its mouth, and
-		// the canyon drawn past it stood in the dark as a lit slab of cliff.
-		// Such an exit is left to the game, fade and all.
+		// A doorway shaded dark on one side and lit on the other joins
+		// nothing the two show of each other. The cave off the night canyon
+		// (0414.3) fades its floor to black at its mouth: the canyon drawn
+		// past it stood in the dark as a lit slab of cliff, and from the
+		// canyon the walk in was a crossing, its picture held through the
+		// load and then cut to the dark. Such an exit is left to the game,
+		// fade and all.
 		inside, in_ok := tile_light(section + lp, (here + 0.5) * VIEW_PER_CELL)
 		past, past_ok := tile_light(other + lb, (there + 0.5) * VIEW_PER_CELL)
-		if in_ok && past_ok && inside < DARK_DOORWAY && past >= DARK_DOORWAY {
-			core.tracef(.Game, "sections: %x.%d doorway to %d goes from dark (%d) to lit (%d), not drawn", m, section, other, inside, past)
+		if in_ok && past_ok && (inside < DARK_DOORWAY) != (past < DARK_DOORWAY) {
+			core.tracef(.Game, "sections: %x.%d doorway to %d joins dark and lit (%d here, %d past), not drawn", m, section, other, inside, past)
 			continue
 		}
 		// The arrival point in the neighbour, 256 a cell.
