@@ -45,13 +45,14 @@
 //     arrival hands the leader to the engine (an exit, a scene), it keeps the
 //     cell position; otherwise any step it starts is cancelled and the
 //     continuous position comes back.
-//   - TRAIL_PUSH runs with the position rounded to the leader's cell, as the
-//     grid has it when a step starts. The integer part alone is the cell
-//     below in half of each cell (x 19.81 is in cell 20): the trail then
-//     named a cell the leader never stood on, and a follower whose step
+//   - TRAIL_PUSH records the cell the leader started the frame in, the cell
+//     a grid step starts from, so a stopped follower stands one cell behind
+//     as on the grid. The integer part of the position named the cell below
+//     in half of each cell (x 19.81 is in cell 20), and a follower whose step
 //     there PASSABLE refused went back and forth between the two cells
 //     CHOOSE_STEP tries beside it, until, off screen, it warped to the
-//     leader.
+//     leader. Rounding the position at the push named the cell the leader
+//     was entering, so followers stood on top of it.
 //   - An exit through a door whose room switches in at once (interiors.odin
 //     door_exit_at) is left out of both: the leader walks onto its cells,
 //     on the ground a cell back from the way through, and passing their
@@ -233,6 +234,9 @@ free: struct {
 	// frames it has stood there since.
 	last:  Cell,
 	still: int,
+	// The cell the leader was in when this frame's STAND began, before its
+	// move: the cell a step starts from, as the grid's trail records it.
+	cell: Cell,
 }
 
 @(private)
@@ -257,9 +261,9 @@ exit_check :: proc() {
 	free.exit_check()
 }
 
-// a0 = object. The leader in free control pushes the cell it is over, as on
-// the grid (see the top of the file); scenes and other objects are left as
-// they are.
+// a0 = object. The leader in free control pushes the cell it started this
+// frame in (free.cell), which is the cell a step starts from on the grid;
+// scenes and other objects are left as they are.
 @(private = "file")
 trail_push :: proc() {
 	obj := cpu.state.r[4]
@@ -269,7 +273,7 @@ trail_push :: proc() {
 	}
 	pos := obj + OBJ_POS
 	x, z := i32(cpu.lw(pos + POS_X)), i32(cpu.lw(pos + POS_Z))
-	set_xz(pos, cell_origin(x), cell_origin(z))
+	set_xz(pos, free.cell.x * CELL, free.cell.y * CELL)
 	free.trail_push()
 	set_xz(pos, x, z)
 }
@@ -311,6 +315,7 @@ squeezes :: proc(obj: u32, x, z: i32, degrees: f64) -> bool {
 free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
 	pos := obj + OBJ_POS
 	x, z := i32(cpu.lw(pos + POS_X)), i32(cpu.lw(pos + POS_Z))
+	free.cell = {cell_of(x), cell_of(z)}
 	set_xz(pos, cell_origin(x), cell_origin(z))
 	state := cpu.lbu(obj + OBJ_STATE)
 	stand()

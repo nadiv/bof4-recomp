@@ -361,8 +361,8 @@ object's trail: a pointer at +0xe0 to 4-byte entries (x, z, layer, then the
 step direction in bits 0-2 and the gait in bits 5-7), a read index at +0xe4
 and a count at +0xe5. `CHOOSE_STEP` sets bit 2 of the u16 at +0xd4 as a step
 starts, and later in the frame the object update (0x801d42c4) runs
-`TRAIL_PUSH` (0x801d04a8), which adds the integer parts of the position
-(bytes +0xe and +0x16) and moves the entries left to the front. A follower's
+`TRAIL_PUSH` (0x801d04a8), which adds the cell of the position (bytes +0xe and
++0x16) and moves the entries left to the front. A follower's
 `CHOOSE_STEP` steers by `FOLLOW` (0x801d4928): once its step target is the
 entry's cell it takes the entry off, then it holds the direction toward the
 next one. A follower more than two cells behind runs, and one that is off
@@ -370,12 +370,19 @@ screen (byte +0 bit 7) is put beside the object ahead (state 2, substate 3)
 unless the leader is in a scene (state 2) or the object ahead leaps or
 climbs (gait byte +0xfa 3 or more).
 
-Free walking starts steps anywhere in a cell, and the integer part of x 19.81
-is 19 where its cell is 20. Until `free_move.odin` rounded the leader's
-position for the push, the trail named a neighbour cell in half of every
-cell. A follower whose step there `PASSABLE` refused went back and forth
+Free walking starts steps anywhere in a cell, so the trail must not take the
+position as it stands at the push. The integer part of x 19.81 is 19 where
+its cell is 20: the trail then named a neighbour cell in half of every cell,
+and a follower whose step there `PASSABLE` refused went back and forth
 between the two cells `CHOOSE_STEP` tries beside it (on 0414.2 from 22,23:
 19,26 and 20,27 for 400 presents) until the off-screen rule moved it.
+Rounding the position at the push fixed the warps but named the cell the
+leader was entering, so a stopped follower stood on the leader. The push
+therefore takes the cell the leader was in when its frame began
+(`free.cell`, set by `free_stand`), the cell a grid step starts from: a
+stopped follower stands one cell behind. Headless, on 0414.2 with the stick
+walk and d-pad walk: the median gap at a stop is 0.97 cells (grid 1.41, main
+1.05, the rounded push 0.44), and the warps are gone.
 
 ## Exits
 
