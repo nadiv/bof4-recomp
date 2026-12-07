@@ -11,14 +11,16 @@
 //
 // A save holds no model objects, and loading resumes on the map without the
 // scene that made it, so the canyon came back in daylight. The game never
-// saves there; Save anywhere and autosave (save.odin) do. So while the
-// leader has control on that section between the sunset and the cave (area
-// 2's progress word with DUSK_BIT set and CAMP_BIT not yet, the beats
-// tracker.odin calls "Keep climbing while there is light" and "Find a place
-// to camp for the night") and no dusk object runs, DUSK_MAKE is run again as
-// the script runs it, with a zero byte. The darker colour is the night the
-// party walks out of the cave in, which is a scene from start to end
-// (leader state 2), so no save is made in it.
+// saves there; Save anywhere and autosave (save.odin) do. So each vblank, on
+// that section after the sunset (area 2's progress bit DUSK_BIT set; the
+// scene sets it only after it has made the object, and CAMP_BIT is set in
+// the cave), when no such object runs, DUSK_MAKE is run again with the
+// script's zero byte. The check runs every vblank, not in the field's tick:
+// the field tick starts only once the picture has faded up, so a load showed
+// a daylight fade before the tint came in (headless: presents 3228-3240
+// daylight, dusk from 3246). The darker colour is the night the party walks
+// out of the cave in, which is a scene from start to end (leader state 2),
+// so no save is made in it.
 package qol
 
 import cpu "ps:psx/cpu"
@@ -53,10 +55,6 @@ KIND_AREA :: 0x1c
 STATE_DUSK :: 2
 
 @(private = "file")
-OBJ_STATE :: 0x4 // u8, which program drives a party object
-@(private = "file")
-STATE_CONTROL :: 1
-@(private = "file")
 OBJ_SCRIPT :: 0xb0 // u32, an object's script pointer
 
 // Scratch frame on the emulated stack: the callee's argument save area, a
@@ -68,25 +66,12 @@ SCRATCH_OBJ :: 0x10
 @(private = "file")
 SCRATCH_BYTE :: 0xc8
 
-@(private = "file")
-dusk: struct {
-	field: cpu.Func_Proc,
-}
-
 @(private)
-dusk_init :: proc() -> bool {
-	dusk.field = hook_game_mode(MODE_FIELD, field_tick) or_return
-	return true
-}
-
-@(private = "file")
-field_tick :: proc() {
-	dusk.field()
+dusk_vblank :: proc() {
 	if cpu.lhu(MAP_ID) != DUSK_MAP || cpu.lbu(MAP_SECTION) != DUSK_SECTION || cpu.lw(SLOT_WORLD) != DUSK_OVERLAY {
 		return
 	}
-	progress := cpu.lw(AREA_WORDS + DUSK_AREA * 4)
-	if progress & (1 << DUSK_BIT) == 0 || progress & (1 << CAMP_BIT) != 0 || cpu.lbu(leader_obj() + OBJ_STATE) != STATE_CONTROL {
+	if cpu.lw(AREA_WORDS + DUSK_AREA * 4) & (1 << DUSK_BIT) == 0 || cpu.lw(AREA_WORDS + DUSK_AREA * 4) & (1 << CAMP_BIT) != 0 {
 		return
 	}
 	for i in u32(0) ..< MODEL_OBJ_COUNT {
