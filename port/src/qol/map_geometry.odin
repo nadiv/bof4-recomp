@@ -930,7 +930,7 @@ FLOOR_POLYS :: 32 // polygons of a tile looked at
 // Whether the picture on display, the last one finished, is a quarter or
 // more pure black: every fourth pixel inside the letterbox the field's
 // scenes draw.
-@(private = "file")
+@(private)
 picture_shows_void :: proc() -> bool {
 	d := gpu.display
 	if d.depth24 {
@@ -2389,6 +2389,59 @@ layer_tris :: proc(layer: u32, shift: [3]f32, lo, hi: [2]f32, out: []Map_Tri) ->
 		}
 	}
 	return n
+}
+
+// The brightest colour channel the game shades the tile of `layer` under
+// view point `at` (its frame) with, over its ground's corners and its
+// polygons: 0 to 31, where 16 draws a texture at its own colour. ok is false
+// off the layer's grid.
+@(private)
+tile_light :: proc(layer: u32, at: [2]f32) -> (light: u8, ok: bool) {
+	desc := layer_desc(layer)
+	if desc == 0 {
+		return
+	}
+	block := cpu.r32(MAP_BLOCK)
+	header := block + cpu.r32(block + 4 + 4 * u32(cpu.r8(desc)))
+	if !in_ram(header) {
+		return
+	}
+	h := (^Layer_Header)(ram_ptr(header))^
+	// Tile tx spans view x 256 tx - 64 .. 256 tx + 192, as in layer_tris.
+	tx, tz := i32(math.floor((at.x + 64) / 256)), i32(math.floor((at.y + 64) / 256))
+	if tz < 0 || tz >= i32(h.rows) {
+		return
+	}
+	row := (^Map_Row)(ram_ptr(header + u32(h.row_at) + u32(tz) * size_of(Map_Row)))^
+	if tx < i32(row.x) || tx >= i32(row.x) + i32(row.count) {
+		return
+	}
+	t := (^Map_Tile)(ram_ptr(header + u32(h.tile_at) + (u32(row.first) + u32(tx - i32(row.x))) * size_of(Map_Tile)))^
+	brightest :: proc(c: u16le) -> u8 {
+		v := u16(c)
+		return u8(max(v >> 10 & 31, v >> 5 & 31, v & 31))
+	}
+	raw := transmute([16]u8)t
+	first, count: u32
+	if t.flags & TILE_GROUND != 0 {
+		for c in t.color {
+			light = max(light, brightest(c))
+		}
+		i := u32(raw[1]) + u32(raw[2] & 0xc0) << 2
+		if i != REF_NONE {
+			ref := (^Poly_Ref)(ram_ptr(header + u32(h.ref_at) + i * size_of(Poly_Ref)))^
+			first, count = u32(ref.first), u32(ref.count)
+		}
+	} else {
+		first, count = u32(raw[2]) | u32(raw[3]) << 8, (u32(raw[0]) | u32(raw[1]) << 8) >> 1
+	}
+	for k in 0 ..< count {
+		p := (^Map_Poly)(ram_ptr(header + u32(h.poly_at) + (first + k) * size_of(Map_Poly)))^
+		for c in p.color {
+			light = max(light, brightest(c))
+		}
+	}
+	return light, true
 }
 
 // block_entry without the game's timing.

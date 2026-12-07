@@ -430,6 +430,7 @@ vblank :: proc() {
 	balance_vblank()
 	autoplay_vblank()
 	interiors_vblank()
+	sections_vblank()
 	touch_ui_vblank()
 	tap_walk_vblank()
 	pressed := panel_vblank()
