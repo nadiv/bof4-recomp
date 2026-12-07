@@ -16,6 +16,10 @@ up, fix or open up what it already does.
   and memory cards are reimplemented (ps-recomp's `psx` package).
 - Game routines are hooked or rewritten natively where that is faster or
   needed for a feature; game timing and save data stay compatible.
+- The SPU answers a read of a voice's envelope level as the chip would at
+  that moment, not as the last mixed batch left it: the game polls it to free
+  the voices that have ended, and a stale 0 right after a key-on cut the sound
+  it had just started (the title menu's cursor).
 - Memory cards are files: `bof4_slot1.mcd` and `bof4_slot2.mcd`.
 
 ## Display and graphics
