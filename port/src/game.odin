@@ -60,6 +60,7 @@ game_run :: proc(disc_dir, cue: string) -> bool {
 			cards = {"bof4_slot1.mcd", "bof4_slot2.mcd"},
 			setup = qol.boot,
 			hooks = qol.init,
+			quit = qol.session_quit,
 			mods = mods,
 			disc_id = disc_id,
 		},

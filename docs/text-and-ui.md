@@ -145,7 +145,15 @@ The camp menu's Setting screen has the game's Options rows: Vib, Dash
 (Manual/Auto), Camera (Normal/Reverse), D-Pad (L45/0/R45), Text speed, Sound,
 BGM, SE; plus Buttons and Screen. The port adds its own rows between the
 game's (`qol/options_screen.odin`), replaces Screen with its Display page and
-adds Extras pages (`qol/options.odin`, `qol/setting_menu.odin`).
+adds Extras pages (`qol/options.odin`, `qol/setting_menu.odin`) and, below
+them, Title and Quit: a first press arms the row (it turns yellow and the Info
+window says so), a second leaves. `qol/session.odin` does the leaving: Quit
+pushes the quit event a closed window sends, Title does the same and then,
+once the host has shut down, the quit hook starts the program over (an exec
+on macOS and Linux, a new process on Windows, the app's helper activity on
+Android). The game keeps its state on task stacks of its own and the port
+keeps more beside it, so a restart in place was not an option. Title is
+listed in the camp copy only: the title screen's copy is already there.
 
 The title screen's Option entry runs a second copy of the same Setting code
 in title overlay 22 (`SYSTEM/GAME.EMI#1`, slot 0x801aa000), so the port hooks

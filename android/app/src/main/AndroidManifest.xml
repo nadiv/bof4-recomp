@@ -32,5 +32,15 @@
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
 		</activity>
+
+		<!-- Starts the game over: ends the game's process and launches the app
+		     anew. A process of its own, so that it outlives the one it ends. -->
+		<activity
+			android:name=".RestartActivity"
+			android:exported="false"
+			android:process=":restart"
+			android:taskAffinity="dev.bankor.bof4.restart"
+			android:excludeFromRecents="true"
+			android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 	</application>
 </manifest>

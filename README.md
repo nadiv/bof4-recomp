@@ -110,7 +110,9 @@ will do, the port draws in software. See
 
 Settings are in `port/bof4.ini` (written when a setting changes in game;
 missing means defaults). Most can also be changed in game, from the
-camp menu's Setting > Extras page. Memory cards are
+camp menu's Setting > Extras page. The same Setting screen has Title (start
+over from the title screen) and Quit (close the game); press a row twice, as
+unsaved progress is lost. Memory cards are
 `port/bof4_slot1.mcd` and `port/bof4_slot2.mcd`.
 
 ### The Android app

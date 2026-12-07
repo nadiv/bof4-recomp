@@ -7,7 +7,9 @@
 // The Setting screen lists Options, Buttons, Screen and Reset in its Command
 // window, with its two right-hand windows (the Setting tab) showing the
 // game's options. Its tick and its Command window draw are hand-ported with
-// the fifth row; with the cursor on Extras the right-hand windows show the
+// the fifth row, and two more after it: Title and Quit (session.odin), each
+// taking a second press to confirm. The title screen has no game to leave, so
+// its list has no Title. With the cursor on Extras the right-hand windows show the
 // option pages instead, and confirming opens them in place: the page list
 // on the left, the page's options on the right, the option's help in the
 // Info window. Up/Down choose, Confirm or Right enters a page, Left/Right
@@ -116,6 +118,8 @@ Setting_Row :: enum u8 {
 	Screen,
 	Reset,
 	Extras,
+	Title, // back to the title screen: the camp's only
+	Quit,
 }
 @(private = "file")
 GAME_LABEL := [Setting_Overlay]u32{.Camp = 0x8039, .Title = 0x8090} // + row: the game's labels
@@ -153,9 +157,10 @@ WIN_NEXT :: 0xf
 @(private = "file")
 WIN_REPLACED :: 12
 
-// The Command window, one row taller than the game's (0x48) for Extras.
+// The Command window, a row taller than the game's (0x48) for each row of the
+// port's.
 @(private = "file")
-FRAME :: [4]u32{0x10, 0x3c, 0, 0x58}
+FRAME :: [4]u32{0x10, 0x3c, 0, 0x8}
 @(private = "file")
 FRAME_OPEN_W :: 0x48
 @(private = "file")
@@ -177,9 +182,21 @@ TITLE_TAB :: 0x16 // the right-hand windows' "Setting" tab
 @(private = "file")
 EXTRAS_LABEL :: "Extras"
 @(private = "file")
+TITLE_LABEL :: "Title"
+@(private = "file")
+QUIT_LABEL :: "Quit"
+@(private = "file")
 EXTRAS_INFO :: "Options of this port"
 @(private = "file")
 SCREEN_INFO :: "Window, scale and frame rate"
+@(private = "file")
+TITLE_INFO :: "Back to the title screen"
+@(private = "file")
+TITLE_SURE :: "Press again: unsaved data is lost"
+@(private = "file")
+QUIT_INFO :: "Close the game"
+@(private = "file")
+QUIT_SURE :: "Press again to close the game"
 @(private = "file")
 RESTART_INFO :: "Restart to apply."
 
@@ -214,6 +231,8 @@ setting: struct {
 	page:         Options_Page,
 	row:          int,
 	changed:      [len(options)]bool,
+	// Title or Quit, pressed once: another press does it.
+	sure:         Maybe(Setting_Row),
 }
 
 @(private)
@@ -257,8 +276,40 @@ setting_draw_record :: proc() -> u32 {
 	return setting_overlay == .Title ? cpu.lw(WIN_CURRENT) : cpu.state.r[4]
 }
 
+// The rows of the port's: the game has no label or Info text for them.
+@(private = "file")
+SETTING_OURS :: bit_set[Setting_Row]{.Screen, .Extras, .Title, .Quit}
+
+// Whether the Command window lists a row: the title screen has no game to
+// leave.
+@(private = "file")
+row_listed :: proc(row: Setting_Row) -> bool {
+	return row != .Title || setting_overlay == .Camp
+}
+
+// The rows the Command window lists now.
+@(private = "file")
+rows_listed :: proc() -> (n: int) {
+	for row in Setting_Row {
+		n += int(row_listed(row))
+	}
+	return
+}
+
+// How many rows the window lists above `row`.
+@(private = "file")
+row_place :: proc(row: Setting_Row) -> (n: int) {
+	for r in Setting_Row {
+		if r == row {
+			break
+		}
+		n += int(row_listed(r))
+	}
+	return
+}
+
 // The Setting screen's tick (a0 the menu record), as the game's with the
-// Extras row.
+// Extras row and those after it.
 @(private = "file")
 setting_tick :: proc() {
 	menu := cpu.state.r[4]
@@ -281,10 +332,17 @@ setting_tick :: proc() {
 	row := int(cpu.lbu(COMMAND_WIN + WIN_ROW))
 	if repeat & (host.PAD_UP | host.PAD_DOWN) != 0 {
 		game_routine(SOUND, {SOUND_MOVE, 0, 0, 0, 0})
-		row = (row + (repeat & host.PAD_DOWN != 0 ? 1 : -1)) %% len(Setting_Row)
+		step := repeat & host.PAD_DOWN != 0 ? 1 : -1
+		for {
+			row = (row + step) %% len(Setting_Row)
+			if row_listed(Setting_Row(row)) {
+				break
+			}
+		}
 		cpu.sb(COMMAND_WIN + WIN_ROW, u32(row))
+		setting.sure = nil
 	}
-	ours := Setting_Row(row) == .Extras || Setting_Row(row) == .Screen
+	ours := Setting_Row(row) in SETTING_OURS
 	cpu.sh(INFO_TEXT, ours ? INFO_NONE : GAME_INFO[setting_overlay] + u32(row))
 	if Setting_Row(row) == .Buttons {
 		game_routine(BUTTONS_PREVIEW, {0, cpu.lbu(BUTTONS_ARG) + 1, 0, 0, 0})
@@ -294,10 +352,12 @@ setting_tick :: proc() {
 		row_confirm(menu, Setting_Row(row))
 	} else if pressed & cpu.lhu(CANCEL_MASK) != 0 && setting_overlay == .Title {
 		game_routine(SOUND, {SOUND_CANCEL, 0, 0, 0, 0})
+		setting.sure = nil
 		cpu.sh(TITLE_MODE, TITLE_MODE_MENU)
 		cpu.sh(TITLE_MODE_STEP, 0)
 	} else if pressed & cpu.lhu(CANCEL_MASK) != 0 {
 		game_routine(SOUND, {SOUND_CANCEL, 0, 0, 0, 0})
+		setting.sure = nil
 		cpu.sh(INFO_TEXT, INFO_NONE)
 		cpu.sb(menu + MENU_STEP, 0)
 		cpu.sb(menu + MENU_SUB, 0)
@@ -314,6 +374,13 @@ row_confirm :: proc(menu: u32, row: Setting_Row) {
 		return
 	case .Screen:
 		pages_open(true)
+		return
+	case .Title, .Quit:
+		if setting.sure != row {
+			setting.sure = row
+			return
+		}
+		session_leave(row == .Title ? .Title : .Quit)
 		return
 	}
 	cpu.sb(menu + MENU_STEP, 0)
@@ -412,6 +479,7 @@ options_tick :: proc(repeat: u32, confirm, cancel: bool) {
 command_draw :: proc() {
 	win := setting_draw_record()
 	frame := FRAME
+	frame[3] += u32(rows_listed() * ROW_STEP)
 	if w := cpu.lbu(win + WIN_WIDTH); w >= 0x10 {
 		game_routine(WINDOW_DRAW, {frame.x, frame.y, w, frame.w, 0})
 	}
@@ -431,16 +499,23 @@ command_draw :: proc() {
 	cursor := Setting_Row(cpu.lbu(win + WIN_ROW))
 	grey := cpu.lhu(win + WIN_GREY) != 0
 	for row in Setting_Row {
-		colour: u32 = grey && row != cursor ? MENU_GREY : MENU_WHITE
-		y := ROW_Y + int(row) * ROW_STEP
-		if row == .Extras {
-			menu_text(ROW_X, y, EXTRAS_LABEL, int(colour))
+		if !row_listed(row) {
 			continue
 		}
-		label := game_routine(MESSAGE_TEXT, {GAME_LABEL[setting_overlay] + u32(row), 0, 0, 0, 0})
-		game_routine(TEXT_DRAW, {ROW_X, u32(y), colour, 0xff, label})
+		colour: u32 = grey && row != cursor ? MENU_GREY : MENU_WHITE
+		y := ROW_Y + row_place(row) * ROW_STEP
+		#partial switch row {
+		case .Extras:
+			menu_text(ROW_X, y, EXTRAS_LABEL, int(colour))
+		case .Title, .Quit:
+			// Yellow once pressed: the next press does it.
+			menu_text(ROW_X, y, row == .Title ? TITLE_LABEL : QUIT_LABEL, setting.sure == row ? MENU_YELLOW : int(colour))
+		case:
+			label := game_routine(MESSAGE_TEXT, {GAME_LABEL[setting_overlay] + u32(row), 0, 0, 0, 0})
+			game_routine(TEXT_DRAW, {ROW_X, u32(y), colour, 0xff, label})
+		}
 	}
-	cy := ROW_Y + int(cursor) * ROW_STEP - 2
+	cy := ROW_Y + row_place(cursor) * ROW_STEP - 2
 	game_routine(CURSOR_DRAW, {ROW_X - 4, u32(cy), CURSOR_W, CURSOR_H, cpu.lbu(win + WIN_GREY)})
 	title := TITLE_AT
 	game_routine(TITLE_DRAW, {u32(title.x), u32(title.y), TITLE_SETTING, 0, 0})
@@ -495,6 +570,12 @@ windows_draw :: proc() {
 	row := Setting_Row(cpu.lbu(COMMAND_WIN + WIN_ROW))
 	if !setting.open && row != .Extras && row != .Screen {
 		options_screen_draw(rec)
+		if row == .Title || row == .Quit {
+			info := INFO_AT
+			sure := setting.sure == row
+			text := row == .Title ? (sure ? TITLE_SURE : TITLE_INFO) : (sure ? QUIT_SURE : QUIT_INFO)
+			menu_text(info.x, info.y, text)
+		}
 		return
 	}
 	single := setting.open ? setting.single : row == .Screen

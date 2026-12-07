@@ -9,17 +9,26 @@
 // The disc is not in the APK. A 1.2 GB image would make the APK impossible to
 // ship; instead the player copies the two .bin tracks, the .cue and the
 // extracted tree into the app's external files directory.
+//
+// The game starts itself over (the Setting screen's Title row) by asking this
+// activity to: see onUnhandledMessage.
 package dev.bankor.bof4;
 
 import org.libsdl.app.SDLActivity;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.os.Process;
 import android.view.WindowManager;
 import android.widget.Toast;
 
 import java.io.File;
 
 public class MainActivity extends SDLActivity {
+	// The commands the game's library sends through SDL_AndroidSendMessage;
+	// SDL leaves those from COMMAND_USER up to the app.
+	private static final int COMMAND_RESTART = COMMAND_USER + 1;
+
 	// SDL loads "libmain.so" by default. The port's library is libbof4.so.
 	@Override
 	protected String getMainSharedObject() {
@@ -30,6 +39,22 @@ public class MainActivity extends SDLActivity {
 	@Override
 	protected String[] getLibraries() {
 		return new String[] {"SDL2", "bof4"};
+	}
+
+	// An app cannot start itself over: its process has to end first, and a
+	// process that ends takes its own activities with it. So a helper activity
+	// in a process of its own does it (RestartActivity), and this process
+	// waits to be ended.
+	@Override
+	protected boolean onUnhandledMessage(int command, Object param) {
+		if (command != COMMAND_RESTART) {
+			return false;
+		}
+		Intent restart = new Intent(this, RestartActivity.class);
+		restart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+		restart.putExtra(RestartActivity.PID, Process.myPid());
+		startActivity(restart);
+		return true;
 	}
 
 	// SDL picks the orientation from the window's width over height, but the
