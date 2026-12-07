@@ -37,6 +37,7 @@ TOOLS := [?]Tool {
 	{"floors-png", FLOORS_PNG_USAGE, floors_png_main},
 	{"add-layer-1000", ADD_LAYER_1000_USAGE, add_layer_1000_main},
 	{"audio-check", AUDIO_CHECK_USAGE, audio_check_main},
+	{"app-icon", APP_ICON_USAGE, app_icon_main},
 }
 
 // Standard output, buffered: some tools print hundreds of thousands of
