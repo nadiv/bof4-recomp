@@ -103,6 +103,11 @@ up, fix or open up what it already does.
   overwritten.
 - Setting screen: a fifth command, Extras, with every port option; the
   Buttons screen redrawn as a controls screen.
+- Title and Quit *(not a game feature)*: two more Setting commands, Title
+  (the camp menu's Setting only) and Quit; the first press asks, the second
+  acts. Quit closes the game as the window's close button does. Title starts
+  it over from the title screen by starting the program again, so unsaved
+  progress is lost. On the title screen's Option menu, Quit alone is listed.
 - Masters panel *(not a game feature)*: F2 or the camp menu's Masters command
   lists every master with portrait, pupil, counter, each reward and what it
   needs (green when ready) and the level-up bonus; a notice when a reward is
