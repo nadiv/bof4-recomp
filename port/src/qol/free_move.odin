@@ -15,8 +15,14 @@
 // STAND handles talking, examining and menus, then, when a direction is held
 // and the field allows control, turns toward it and enters substate 1.
 // STEPPER advances the lerp and, once it arrives, runs everything bound to a
-// cell: the followers' trail, events and exits under the leader, random
-// encounters, then CHOOSE_STEP for the next step.
+// cell: events and exits under the leader, random encounters, then
+// CHOOSE_STEP for the next step.
+//
+// The followers walk a trail of the cells the object ahead of them stepped
+// from. CHOOSE_STEP marks the start of a step (OBJ_FLAGS bit 2), and later in
+// the frame the object update's TRAIL_PUSH adds the integer part of the
+// position, with the step's direction, to the trail. A follower steers to
+// the next cell on it and takes it off once it stands there.
 //
 // Each game frame for the leader:
 //   - STAND runs with the position rounded to the cell the leader is over, so
@@ -39,6 +45,14 @@
 //     arrival hands the leader to the engine (an exit, a scene), it keeps the
 //     cell position; otherwise any step it starts is cancelled and the
 //     continuous position comes back.
+//   - TRAIL_PUSH records the cell the leader started the frame in, the cell
+//     a grid step starts from, so a stopped follower stands one cell behind
+//     as on the grid. The integer part of the position named the cell below
+//     in half of each cell (x 19.81 is in cell 20), and a follower whose step
+//     there PASSABLE refused went back and forth between the two cells
+//     CHOOSE_STEP tries beside it, until, off screen, it warped to the
+//     leader. Rounding the position at the push named the cell the leader
+//     was entering, so followers stood on top of it.
 //   - An exit through a door whose room switches in at once (interiors.odin
 //     door_exit_at) is left out of both: the leader walks onto its cells,
 //     on the ground a cell back from the way through, and passing their
@@ -87,6 +101,8 @@ STEP_TRIES :: 0x801e315c // u8 x3, direction offsets CHOOSE_STEP tries in turn
 DASH_HELD :: 0x801d930c
 @(private = "file")
 DASH_HELD_RET :: 0x801d179c
+@(private = "file")
+TRAIL_PUSH :: 0x801d04a8 // (obj) with OBJ_FLAGS bit 2, adds the step starting to obj's trail
 
 @(private = "file")
 DIRECTION_DELTA :: 0x80174944 // s8 (dz, dx) per world direction 0..7
@@ -117,6 +133,8 @@ OBJ_BOX_HEIGHT :: 0xad // u8, height in cells beyond the object's own
 @(private = "file")
 OBJ_BOX_FLAGS :: 0xae // u8, bit 0: collides with nothing
 @(private = "file")
+OBJ_FLAGS :: 0xd4 // u16
+@(private = "file")
 OBJ_STEP_DIRECTION :: 0xd6 // u8
 @(private = "file")
 OBJ_PAD :: 0xe6 // u16, held pad bits
@@ -138,8 +156,14 @@ POS_SIZE :: 0x10
 @(private = "file")
 POS_FRAMES :: 0x42
 
-// The states STAND_CONFIRM gives a tile's climb (attribute kind 0x70) and its
-// leaps (0xe0 and 0xb0, substates 1 and 2).
+// OBJ_FLAGS: CHOOSE_STEP started a step, for TRAIL_PUSH.
+@(private = "file")
+FLAG_STEP_START :: 0x4
+
+// The program the player drives, and the states STAND_CONFIRM gives a tile's
+// climb (attribute kind 0x70) and its leaps (0xe0 and 0xb0, substates 1 and 2).
+@(private = "file")
+STATE_CONTROL :: 1
 @(private = "file")
 STATE_SCRIPT :: 2
 @(private = "file")
@@ -205,15 +229,22 @@ free: struct {
 	check:   [3]i32,
 	bound:   bool,
 	exit_check: cpu.Func_Proc, // the game's EXIT_CHECK
+	trail_push: cpu.Func_Proc, // the game's TRAIL_PUSH
 	// Where the leader stood at the last frame a direction was held, and the
 	// frames it has stood there since.
 	last:  Cell,
 	still: int,
+	// The cell the leader was in when this frame's STAND began, before its
+	// move: the cell a step starts from, as the grid's trail records it.
+	// `moved` says this frame's STAND went on to a free move.
+	cell:  Cell,
+	moved: bool,
 }
 
 @(private)
 free_move_init :: proc() -> bool {
 	free.exit_check = hook_field(EXIT_CHECK, exit_check) or_return
+	free.trail_push = hook_field(TRAIL_PUSH, trail_push) or_return
 	return true
 }
 
@@ -230,6 +261,36 @@ exit_check :: proc() {
 		return
 	}
 	free.exit_check()
+}
+
+// a0 = object. After a free move the leader pushes the cell it started this
+// frame in (free.cell), which is the cell a step starts from on the grid. Any
+// other push has the leader on that cell already: a load or a map change,
+// before STAND has run there, or a step the engine walks itself (a bound exit,
+// a diagonal gap). free.cell is unset or old then, and a follower steered to
+// it until it warped. Scenes and other objects are left as they are.
+@(private = "file")
+trail_push :: proc() {
+	obj := cpu.state.r[4]
+	if obj != leader_obj() || cpu.lbu(obj + OBJ_STATE) != STATE_CONTROL || cpu.lhu(obj + OBJ_FLAGS) & FLAG_STEP_START == 0 {
+		free.trail_push()
+		return
+	}
+	pos := obj + OBJ_POS
+	x, z := i32(cpu.lw(pos + POS_X)), i32(cpu.lw(pos + POS_Z))
+	cell := Cell{cell_of(x), cell_of(z)}
+	// A free move ends in the same cell or a neighbour, so anything further
+	// is left over from before a map change.
+	if free.moved && abs(free.cell.x - cell.x) <= 1 && abs(free.cell.y - cell.y) <= 1 {
+		cell = free.cell
+	}
+	free.moved = false
+	if .Game in core.trace.active {
+		core.tracef(.Game, "free: trail %d,%d", cell.x, cell.y)
+	}
+	set_xz(pos, cell.x * CELL, cell.y * CELL)
+	free.trail_push()
+	set_xz(pos, x, z)
 }
 
 @(private = "file")
@@ -269,6 +330,8 @@ squeezes :: proc(obj: u32, x, z: i32, degrees: f64) -> bool {
 free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
 	pos := obj + OBJ_POS
 	x, z := i32(cpu.lw(pos + POS_X)), i32(cpu.lw(pos + POS_Z))
+	free.cell = {cell_of(x), cell_of(z)}
+	free.moved = false
 	set_xz(pos, cell_origin(x), cell_origin(z))
 	state := cpu.lbu(obj + OBJ_STATE)
 	stand()
@@ -321,6 +384,7 @@ free_stand :: proc(obj: u32, stand: cpu.Func_Proc) {
 	if !ok {
 		return
 	}
+	free.moved = true
 	move(obj, degrees)
 }
 

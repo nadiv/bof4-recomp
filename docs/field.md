@@ -354,6 +354,40 @@ to the cell and left to `CHOOSE_STEP`, as for an exit (`squeezes`). Checked by
 walking reaches 19,29 then 16,26, and so does free walking now (before it
 stayed on 21,27).
 
+### Followers
+
+Each party object follows the one whose id is in its byte +3, along that
+object's trail: a pointer at +0xe0 to 4-byte entries (x, z, layer, then the
+step direction in bits 0-2 and the gait in bits 5-7), a read index at +0xe4
+and a count at +0xe5. `CHOOSE_STEP` sets bit 2 of the u16 at +0xd4 as a step
+starts, and later in the frame the object update (0x801d42c4) runs
+`TRAIL_PUSH` (0x801d04a8), which adds the cell of the position (bytes +0xe and
++0x16) and moves the entries left to the front. A follower's
+`CHOOSE_STEP` steers by `FOLLOW` (0x801d4928): once its step target is the
+entry's cell it takes the entry off, then it holds the direction toward the
+next one. A follower more than two cells behind runs, and one that is off
+screen (byte +0 bit 7) is put beside the object ahead (state 2, substate 3)
+unless the leader is in a scene (state 2) or the object ahead leaps or
+climbs (gait byte +0xfa 3 or more).
+
+Free walking starts steps anywhere in a cell, so the trail must not take the
+position as it stands at the push. The integer part of x 19.81 is 19 where
+its cell is 20: the trail then named a neighbour cell in half of every cell,
+and a follower whose step there `PASSABLE` refused went back and forth
+between the two cells `CHOOSE_STEP` tries beside it (on 0414.2 from 22,23:
+19,26 and 20,27 for 400 presents) until the off-screen rule moved it.
+Rounding the position at the push fixed the warps but named the cell the
+leader was entering, so a stopped follower stood on the leader. After a free
+move the push therefore takes the cell the leader was in when its frame began
+(`free.cell`, set by `free_stand`), the cell a grid step starts from: a
+stopped follower stands one cell behind. Every other push takes the leader's
+own cell: a load and a map change push once before `STAND` has run there, and
+the engine's own steps (a bound exit, a diagonal gap) start on their cell.
+Taking `free.cell` for those put the unset cell 0,0 on the trail after a load
+of 0414.2, and the follower walked towards it until it warped. Headless from
+that load, over a long stick walk: no warps and at most 2.9 cells between the
+two (before the free-walking trail fix, warps and up to 10.5).
+
 ## Exits
 
 Exit lists: `[[[0x80116be8]] + 4 * section]` points at the current section's
