@@ -95,6 +95,26 @@ if [ "${1:-}" = "native" ]; then
 	exit 0
 fi
 
+# The launcher icon, drawn from the player's disc (the repository holds none of
+# the game's art). Without the disc, or with one that is not the US release's,
+# the app gets the plain icon in android/app/src/fallback.
+icon="$android/app/src/icon"
+rm -rf "$icon"
+if [ -d "$root/disc/BIN/SYSTEM" ]; then
+	tools="$root/tools"
+	if [ ! -x "$tools/bof4tools" ] || [ "$tools/app_icon.odin" -nt "$tools/bof4tools" ]; then
+		echo "== building bof4tools"
+		sh "$tools/build.sh"
+	fi
+	echo "== drawing the app icon from the disc"
+	"$tools/bof4tools" app-icon "$root/disc" "$icon/res" || {
+		rm -rf "$icon"
+		echo "no icon from the disc; the app gets the plain one" >&2
+	}
+else
+	echo "no disc/ in $root; the app gets the plain icon"
+fi
+
 # The APK. The Android plugin (android/app/build.gradle.kts, version 8.7.3)
 # refuses a gradle older than this, and only after the native library is built.
 min_gradle=8.9

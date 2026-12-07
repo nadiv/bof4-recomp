@@ -41,6 +41,8 @@ __pycache__/
 /android/.gradle/
 /android/local.properties
 /android/app/src/main/jniLibs/
+# The icon drawn from the player's disc by port/build-android.sh.
+/android/app/src/icon/
 /android/app/build/
 
 # SDL2's sources, fetched by port/build-android.sh for the Android build.
