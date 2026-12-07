@@ -916,6 +916,11 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // picture on display is less than a quarter pure black (picture_shows_void):
 // a room's is 40 to 80 percent, the crater's and the outdoor maps' none but
 // in a fade.
+//
+// Nor does it go on under a still sky (wide_sky_still): the margins have the
+// scene's own backdrop there, and as the camera climbed the night canyon's
+// cliffs to the moon, the cliff tops' floor went on flat into it as dark
+// planks across the sky.
 @(private = "file")
 FLOOR_SPAN :: 64 // cells across the grid, centred on the window
 @(private = "file")
@@ -1212,7 +1217,7 @@ floor_continue :: proc(c: ^Floor_Cell, gx, gz: i32, round: u8, f: [2]i32) -> boo
 
 @(private = "file")
 floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
-	if !w.grown || runs <= 0 || !w.open && picture_shows_void() {
+	if !w.grown || runs <= 0 || !w.open && picture_shows_void() || wide_sky_still() {
 		return
 	}
 	// The grid's cells the runs fill, and the box round them.
