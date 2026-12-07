@@ -95,26 +95,47 @@ if [ "${1:-}" = "native" ]; then
 	exit 0
 fi
 
-# The APK. Gradle comes from the wrapper cache if it is there; otherwise the
-# one in the SDK's cmdline-tools or on PATH.
-gradle=""
+# The APK. The Android plugin (android/app/build.gradle.kts, version 8.7.3)
+# refuses a gradle older than this, and only after the native library is built.
+min_gradle=8.9
+
+# gradle_version <gradle>: its version, read from its folder (gradle-X.Y.Z/bin)
+# when it has one, as the wrapper cache's do, otherwise asked of it.
+gradle_version() {
+	dir=$(basename "$(dirname "$(dirname "$1")")")
+	case "$dir" in
+	gradle-[0-9]*) echo "${dir#gradle-}" ;;
+	*) "$1" --version 2>/dev/null | sed -n 's/^Gradle //p' | head -1 ;;
+	esac
+}
+
+# at_least <version> <other>: whether version is other or newer.
+at_least() {
+	[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$2" ]
+}
+
+# The newest gradle of the wrapper cache, the Android Studio's or the one on
+# PATH that is new enough: the cache lists the oldest first, and keeps every
+# version the machine has ever used.
+gradle="" best="" seen=""
 for c in "$HOME/.gradle/wrapper/dists"/gradle-*/*/gradle-*/bin/gradle \
-	"$HOME/.gradle/wrapper/dists"/gradle-*/*/gradle-*/bin/gradle \
-	/app/*/Contents/*/gradle/bin/gradle; do
-	if [ -x "$c" ]; then
-		gradle="$c"
-		break
+	/app/*/Contents/*/gradle/bin/gradle \
+	"$(command -v gradle || true)"; do
+	[ -x "$c" ] || continue
+	v=$(gradle_version "$c")
+	[ -n "$v" ] || continue
+	seen="$seen $v"
+	at_least "$v" "$min_gradle" || continue
+	if [ -z "$best" ] || ! at_least "$best" "$v"; then
+		gradle="$c" best="$v"
 	fi
 done
 if [ -z "$gradle" ]; then
-	gradle=$(command -v gradle || true)
-fi
-if [ -z "$gradle" ]; then
-	echo "no gradle found; install it or run this with 'native'" >&2
+	echo "no gradle $min_gradle or newer found (the Android plugin needs it);${seen:+ found only$seen;} install one or run this with 'native'" >&2
 	exit 1
 fi
 
-echo "== building the APK"
+echo "== building the APK with gradle $best"
 cd "$android"
 # Gradle's incremental assembly appends a changed jniLib instead of rewriting
 # it, leaving the previous copy as a hole of zeros: a 40 MB APK became 79 MB.
