@@ -979,17 +979,25 @@ FLOOR_POLYS :: 32 // polygons of a tile looked at
 
 // Whether the picture on display, the last one finished, is a quarter or
 // more pure black: every fourth pixel inside the letterbox the field's
-// scenes draw.
+// scenes draw. With `faded`, what counts is the picture's darkest shade if
+// that is a grey: what black is while a scene fades in from white, as the cave
+// does after the dragon's summon, with the floor standing in the margins
+// beside it until the fade was over.
 @(private)
-picture_shows_void :: proc() -> bool {
+picture_shows_void :: proc(faded := false) -> bool {
 	d := gpu.display
 	if d.depth24 {
 		return false
 	}
 	black, n := 0, 0
+	darkest: u16 = faded ? 31 : 0
 	for y := d.y + 40; y < d.y + d.h - 40; y += 4 {
 		for x := d.x + 16; x < d.x + d.w - 16; x += 4 {
-			black += int(render.vram_at(x, y)^ & 0x7fff == 0)
+			p := render.vram_at(x, y)^ & 0x7fff
+			if low := min(p & 31, p >> 5 & 31, p >> 10); low < darkest {
+				darkest, black = low, 0
+			}
+			black += int(p == darkest * 0x421)
 			n += 1
 		}
 	}
@@ -1262,7 +1270,7 @@ floor_continue :: proc(c: ^Floor_Cell, gx, gz: i32, round: u8, f: [2]i32) -> boo
 
 @(private = "file")
 floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
-	if !w.grown || runs <= 0 || !w.open && picture_shows_void() || wide_sky_still() {
+	if !w.grown || runs <= 0 || !w.open && picture_shows_void(faded = true) || wide_sky_still() {
 		return
 	}
 	// The grid's cells the runs fill, and the box round them.
