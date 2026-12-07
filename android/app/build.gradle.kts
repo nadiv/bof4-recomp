@@ -38,6 +38,13 @@ android {
 	// port/build-android.sh, which builds both. Nothing is compiled here.
 	sourceSets["main"].jniLibs.srcDirs("app/src/main/jniLibs")
 
+	// The launcher icon: the foreground drawn from the player's disc by
+	// port/build-android.sh (bof4tools app-icon) when it could, else the plain
+	// one in the tree, which holds none of the game's art.
+	sourceSets["main"].res.srcDir(
+		if (file("src/icon/res").isDirectory) "src/icon/res" else "src/fallback/res"
+	)
+
 	buildTypes {
 		release {
 			isMinifyEnabled = false

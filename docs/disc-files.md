@@ -78,6 +78,17 @@ Example: `WORLD/AREAE030.EMI` (map 081e, the sand flier cutscene) entry 5
 with CLUT 2 is a dusk desert sky panorama in 64x32 tiles. No daytime desert
 sky has been found yet.
 
+Example: the title logo is in `SYSTEM/DEMO2.EMI`. Its entries 0, 2, 4 and 6
+are 8-bit pages (kinds 0x14080400, 0x18080400, 0x1c080400, 0x14000400: from
+VRAM x 640, 768, 896, 640, four tiles across) and entries 1, 3, 5 and 7 their
+colour tables. Pages 0 and 2 hold the katakana title with "BREATH of FIRE"
+and the IV in pieces, page 4 the subtitle, "PRESS START BUTTON", the menu and
+the copyright lines. The title draws the logo as four textured rectangles
+(`BOF4_TRACE=gpu` on a title frame lists them): page 0's top 256 x 145 at
+screen 30,96, page 2's at 286,96, and two pieces of page 2 stacked at 542
+(u 120 v 145, 68 x 96; u 188 v 145, 68 x 49). `bof4tools app-icon` takes the
+Android icon's IV from them.
+
 ## Field map files
 
 Map ids (see [story-and-maps.md](story-and-maps.md)) name the file: area bit

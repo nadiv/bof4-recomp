@@ -200,6 +200,11 @@ the port is a `.so` a `NativeActivity` loads rather than an executable.
 The APK is arm64 only: the recompiler's ARM64 backend and the SDL2 build
 both target `arm64-v8a`.
 
+The app's icon is the logo's gold IV, drawn from your disc when the APK is
+built (`bof4tools app-icon`, run by `build-android.sh` when `disc/` is there),
+as the repository holds none of the game's art. Without the disc the app has
+a plain icon of two letters (`android/app/src/fallback`).
+
 Mods go in `port/mods/`, one directory each with a `mod.tsv` and a
 `mod.elf` (`BOF4_MODS` names another directory, or `""` for none). They
 are ps-recomp mods: hooks on the game's functions, in Odin or C, built
