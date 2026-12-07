@@ -126,6 +126,7 @@ wide_sky: struct {
 	// drawn so far (window_period).
 	windows:      [8]i32,
 	clouds_at:    u64, // the vblank CLOUD_SKY was last drawn for a wide picture; 0 if never
+	stills_at:    u64, // the same for any of STILL_DRAWS
 	// The pieces committed so far, and the last texture page's primitive.
 	sprites:      int,
 	mode:         u32,
@@ -160,6 +161,13 @@ wide_sky_clouds :: proc() -> bool {
 	return wide_sky.clouds_at != 0 && cpu.vblanks() - wide_sky.clouds_at <= CLOUDS_FRESH
 }
 
+// Whether one of the still skies (STILL_DRAWS) was drawn a moment ago for a
+// wide picture, so that the margins have the scene's own backdrop.
+@(private)
+wide_sky_still :: proc() -> bool {
+	return wide_sky.stills_at != 0 && cpu.vblanks() - wide_sky.stills_at <= CLOUDS_FRESH
+}
+
 @(private = "file")
 sky_draw :: proc(which: int) {
 	wide_sky.drawing = cpu.host_wide != 0
@@ -182,6 +190,9 @@ cloud_draw :: proc() {
 still_draw :: proc(which: int) {
 	// The frame's drawing environment starts with no window.
 	wide_sky.drawing, wide_sky.still, wide_sky.windows = cpu.host_wide != 0, true, {}
+	if wide_sky.drawing {
+		wide_sky.stills_at = cpu.vblanks()
+	}
 	wide_sky.stills[which]()
 	wide_sky.drawing, wide_sky.still = false, false
 }
