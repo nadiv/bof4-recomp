@@ -635,6 +635,8 @@ world_take :: proc(w: ^World, key: [3]u32) {
 	}
 	copy(w.sound[w.bank[0]:w.bank[1]], spu.sound_ram()[w.bank[0]:w.bank[1]])
 	psx.draw_start_save(w.start)
+	// The last walk's draws may still be drawn into VRAM (raster_fly).
+	render.raster_sync()
 	w.vram^ = render.vram
 	w.regs = cpu.state
 	w.gpu, w.disp = render.gpu, {gpu.display.x, gpu.display.y}
