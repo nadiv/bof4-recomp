@@ -611,15 +611,13 @@ party_size :: proc() -> (n: int) {
 	return
 }
 
-// The buttons a menu reads beyond confirm and cancel: the shoulders turn its
-// pages and characters, the face buttons the layout leaves sort and look,
-// Select explains.
+// The buttons a menu reads beyond confirm and cancel: the face buttons the
+// layout leaves sort and look, Select explains. The shoulders have none: the
+// game's menus never read L1 or R1.
 @(private = "file")
 menu_buttons :: proc(l: ^host.Touch_Layout) {
 	l.swipe = true
 	ok_back(l)
-	round(l, .Bottom_Left, {0.12, 0.13}, 0.075, host.PAD_L1, "PREV", .Left)
-	round(l, .Bottom_Left, {0.30, 0.13}, 0.075, host.PAD_R1, "NEXT", .Right)
 	taken := button_of(.Confirm) | button_of(.Cancel)
 	n := 0
 	for b in ([]struct {

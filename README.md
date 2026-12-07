@@ -167,8 +167,7 @@ and only those the moment takes, in place of a pad:
 - **Movies and splashes**: tap to skip.
 - **Title and memory cards**: tap what you want; a save file takes a first
   tap to show and a second to take.
-- **Menus**: tap a row, or drag to move the cursor; OK, BACK, and PREV and
-  NEXT for pages and characters.
+- **Menus**: tap a row, or drag to move the cursor; OK and BACK.
 - **Battle**: tap a command; BACK, INFO (about the enemy), MORE (holds the
   second page open, for Charge and Escape) and COMBO. The buttons leave
   while a round plays, where a tap still answers a timed hit.
