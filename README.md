@@ -181,7 +181,8 @@ Setting > Screen has the buttons' opacity, an FPS counter (top right) and
 The picture fills the phone's screen by showing more of the scene to each
 side (`[window] widescreen`, on by default there), the backdrop of the camp
 menu and the memory card screens included. Title screens and movies keep
-the PS1's shape, their sides filled out from the picture. A bof4.ini already
+the PS1's shape, their sides filled out from the picture (a movie's with a
+dimmed mirror of it throughout). A bof4.ini already
 on the phone keeps its own setting: switch it in the camp menu under Setting
 > Extras > Look. The wider picture costs speed, as the phone draws it on its
 CPU; smooth motion rests while the phone falls behind, so the sound stays
