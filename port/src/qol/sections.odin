@@ -169,13 +169,6 @@ POOLS := [?]Pool{{NPCS, NPC_SIZE, NPC_COUNT}, {MODEL_OBJS, MODEL_OBJ_SIZE, MODEL
 @(private = "file")
 MAX_ACTORS :: 32
 @(private = "file")
-// After the objects' sprites go into the scene, before its models and map:
-// the sprites of the neighbours' people go in here.
-MODELS_LIST_DRAW :: 0x8014316c
-@(private = "file")
-// After the map: the objects COLLECT listed as models, from MODEL_LIST.
-MODEL_OBJECTS_DRAW :: 0x80145958
-@(private = "file")
 MODEL_OBJECTS_RA :: 0x80142370
 @(private = "file")
 MODEL_LIST :: SPRITE_LIST + 268 // u32 object pointers, MODEL_LIST_COUNT of them

@@ -20,6 +20,13 @@
 // repeats instead. The margins take the quad's share of the picture they
 // would show, cut to lie off the console's columns, so the console's own
 // pixels stay as they were.
+//
+// The dragon's summon in the forest Fou-Lu first walks, and the moon over the
+// next one (ROW_DRAWS), draw their skies as rows of pieces that repeat with
+// the widest one's width, from the screen's left edge or scrolling. What a row
+// leaves of a wide picture's sides is committed after its last piece, and so
+// are the sides of the black quad that cuts the summon's sky off at the
+// forest's horizon.
 package qol
 
 import "core:fmt"
@@ -48,13 +55,33 @@ CLOUD_PERIOD :: 256
 STILL_DRAWS := [3]struct {
 	at, slot, overlay: u32,
 }{{0x801f0ba0, 0x801f0800, 0x113}, {0x801fb240, 0x801f8800, 0x278}, {0x801f0ae4, 0x801f0800, 0x10d}}
+// The summon's sky, in its area code (AREAD026): two sprites, with two more
+// under a texture window below them, then two quads that scroll; and, behind
+// the forest, three sprites that scroll. The moon after it, in the next
+// forest's (AREAD057): rows of four quads. `quads` and `sprites` are the pieces
+// of a row, 0 where they make none (the moon itself is sprites).
+@(private = "file")
+Row_Draw :: struct {
+	at, slot, overlay: u32,
+	quads, sprites:    int,
+}
+@(private = "file")
+ROW_DRAWS := [3]Row_Draw {
+	{0x801f09dc, 0x801f0800, 0x119, 2, 2},
+	{0x801f103c, 0x801f0800, 0x119, 0, 3},
+	{0x801f0804, 0x801f0800, 0x138, 4, 0},
+}
 // How many vblanks after its draw the crater's sky still counts as drawn.
 @(private = "file")
 CLOUDS_FRESH :: 8
 
 // GP0 codes of the pieces, less the blend bits.
 @(private = "file")
-CODE_QUAD :: 0x2c // textured quad
+CODE_QUAD :: 0x2c
+@(private = "file")
+CODE_FLAT :: 0x28 // an untextured quad of one colour
+@(private = "file")
+FLAT_BYTES :: 0x18 // textured quad
 @(private = "file")
 CODE_SPRITE :: 0x64 // textured rectangle of any size
 @(private = "file")
@@ -94,6 +121,8 @@ SPRITE_U :: 12
 @(private = "file")
 SPRITE_W :: 16
 @(private = "file")
+FLAT_X := [4]u32{8, 12, 16, 20}
+@(private = "file")
 QUAD_X := [4]u32{8, 16, 24, 32}
 // A textured quad's corners' u (v follows), and a mode primitive's texture
 // window command.
@@ -118,6 +147,14 @@ wide_sky: struct {
 	draws:        [2]cpu.Func_Proc,
 	cloud_draw:   cpu.Func_Proc,
 	stills:       [3]cpu.Func_Proc,
+	rows:         [3]cpu.Func_Proc,
+	// The ROW_DRAWS routine being drawn, and the row of it so far: the pieces
+	// seen, the columns they cover, and the widest of them.
+	row:          ^Row_Draw,
+	row_pieces:   int,
+	row_lo:       i32,
+	row_hi:       i32,
+	row_widest:   u32,
 	commit:       cpu.Func_Proc,
 	drawing:      bool, // inside one of the sky draws, for a wide picture
 	clouds:       bool, // that one is CLOUD_SKY
@@ -126,7 +163,7 @@ wide_sky: struct {
 	// drawn so far (window_period).
 	windows:      [8]i32,
 	clouds_at:    u64, // the vblank CLOUD_SKY was last drawn for a wide picture; 0 if never
-	stills_at:    u64, // the same for any of STILL_DRAWS
+	stills_at:    u64, // the same for any of STILL_DRAWS or ROW_DRAWS
 	// The pieces committed so far, and the last texture page's primitive.
 	sprites:      int,
 	mode:         u32,
@@ -136,7 +173,11 @@ wide_sky: struct {
 wide_sky_init :: proc() -> bool {
 	hooks := [2]cpu.Func_Proc{proc() {sky_draw(0)}, proc() {sky_draw(1)}}
 	still_hooks := [3]cpu.Func_Proc{proc() {still_draw(0)}, proc() {still_draw(1)}, proc() {still_draw(2)}}
-	ok: [7]bool
+	row_hooks := [3]cpu.Func_Proc{proc() {row_draw(0)}, proc() {row_draw(1)}, proc() {row_draw(2)}}
+	ok: [10]bool
+	for d, i in ROW_DRAWS {
+		wide_sky.rows[i], ok[7 + i] = cpu.hook_overlay(d.at, d.slot, d.overlay, row_hooks[i])
+	}
 	for d, i in SKY_DRAWS {
 		wide_sky.draws[i], ok[i] = cpu.hook_overlay(d.at, d.slot, d.overlay, hooks[i])
 	}
@@ -145,7 +186,7 @@ wide_sky_init :: proc() -> bool {
 	}
 	wide_sky.commit, ok[2] = cpu.hook(PRIM_COMMIT, sky_commit)
 	wide_sky.cloud_draw, ok[3] = cpu.hook_overlay(CLOUD_SKY, CLOUD_SLOT, CLOUD_OVERLAY, cloud_draw)
-	if ok != {true, true, true, true, true, true, true} {
+	if ok != {true, true, true, true, true, true, true, true, true, true} {
 		fmt.eprintf("qol: wide sky functions not found %v\n", ok)
 		return false
 	}
@@ -161,8 +202,9 @@ wide_sky_clouds :: proc() -> bool {
 	return wide_sky.clouds_at != 0 && cpu.vblanks() - wide_sky.clouds_at <= CLOUDS_FRESH
 }
 
-// Whether one of the still skies (STILL_DRAWS) was drawn a moment ago for a
-// wide picture, so that the margins have the scene's own backdrop.
+// Whether one of the still skies (STILL_DRAWS) or of the summon's and the
+// moon's (ROW_DRAWS) was drawn a moment ago for a wide picture, so that the
+// margins have the scene's own backdrop.
 @(private)
 wide_sky_still :: proc() -> bool {
 	return wide_sky.stills_at != 0 && cpu.vblanks() - wide_sky.stills_at <= CLOUDS_FRESH
@@ -198,6 +240,17 @@ still_draw :: proc(which: int) {
 }
 
 @(private = "file")
+row_draw :: proc(which: int) {
+	wide_sky.drawing = cpu.host_wide != 0
+	wide_sky.row, wide_sky.row_pieces = &ROW_DRAWS[which], 0
+	if wide_sky.drawing {
+		wide_sky.stills_at = cpu.vblanks()
+	}
+	wide_sky.rows[which]()
+	wide_sky.drawing, wide_sky.row = false, nil
+}
+
+@(private = "file")
 sky_commit :: proc() {
 	if !wide_sky.drawing {
 		wide_sky.commit()
@@ -207,6 +260,13 @@ sky_commit :: proc() {
 	layer, size := cpu.state.r[4] & 0xff, cpu.state.r[5] & 0xff
 	code := u8(cpu.lbu(prim + PRIM_CODE))
 	margin := i32(cpu.host_wide)
+	if wide_sky.row != nil {
+		wide_sky.commit()
+		if cpu.lw(SPRITE_PACKETS) != prim {
+			row_continue(layer, size, code, prim, margin)
+		}
+		return
+	}
 	if wide_sky.still {
 		wide_sky.commit()
 		if cpu.lw(SPRITE_PACKETS) != prim && layer < len(wide_sky.windows) {
@@ -302,6 +362,97 @@ still_continue :: proc(layer, size: u32, code: u8, prim: u32, margin: i32) {
 	}
 }
 
+// A row's primitive `prim`, just committed: a piece is added to the row, and
+// after the row's last one the margins the row leaves are filled with its
+// widest piece's picture. The copies are committed there and then, so they are
+// drawn under the same texture page and window as the row. A flat quad as wide
+// as the screen is carried on over the margins.
+@(private = "file")
+row_continue :: proc(layer, size: u32, code: u8, prim: u32, margin: i32) {
+	n: int
+	switch {
+	case size == FLAT_BYTES && code & 0xfc == CODE_FLAT:
+		flat_sides(layer, prim, margin)
+	case size == QUAD_BYTES && code & 0xfc == CODE_QUAD:
+		n = wide_sky.row.quads
+	case size == SPRITE_BYTES && code & 0xfc == CODE_SPRITE:
+		n = wide_sky.row.sprites
+	}
+	if n == 0 {
+		return
+	}
+	x, w := piece_span(prim, size)
+	if wide_sky.row_pieces == 0 {
+		wide_sky.row_lo, wide_sky.row_hi, wide_sky.row_widest = x, x + w, prim
+	} else {
+		wide_sky.row_lo, wide_sky.row_hi = min(wide_sky.row_lo, x), max(wide_sky.row_hi, x + w)
+		if _, widest := piece_span(wide_sky.row_widest, size); w > widest {
+			wide_sky.row_widest = prim
+		}
+	}
+	wide_sky.row_pieces += 1
+	if wide_sky.row_pieces < n {
+		return
+	}
+	wide_sky.row_pieces = 0
+	for side in ([2][2]i32{{-margin, wide_sky.row_lo}, {wide_sky.row_hi, SCREEN_W + margin}}) {
+		if size == QUAD_BYTES {
+			quad_repeat(layer, wide_sky.row_widest, 0, side[0], side[1])
+		} else {
+			sprite_repeat(layer, wide_sky.row_widest, side[0], side[1])
+		}
+	}
+}
+
+// Commit copies of flat quad `prim`, if it runs from the screen's left edge to
+// its right one, over the margins beside it.
+@(private = "file")
+flat_sides :: proc(layer, prim: u32, margin: i32) {
+	for i in 0 ..< 4 {
+		if i32(i16(cpu.lhu(prim + FLAT_X[i]))) != i32(i % 2) * SCREEN_W {
+			return
+		}
+	}
+	for side in ([2]i32{-margin, SCREEN_W}) {
+		if !pool_room(FLAT_BYTES) {
+			return
+		}
+		at := add_copy(layer, prim, FLAT_BYTES, false)
+		for i in 0 ..< 4 {
+			cpu.sh(at + FLAT_X[i], u32(side + i32(i % 2) * margin))
+		}
+		commit(layer, FLAT_BYTES)
+	}
+}
+
+// A textured quad's or sprite's left column and width.
+@(private = "file")
+piece_span :: proc(prim, size: u32) -> (x, w: i32) {
+	if size == QUAD_BYTES {
+		x = corner_x(prim, 0)
+		return x, corner_x(prim, 1) - x
+	}
+	return i32(i16(cpu.lhu(prim + SPRITE_X))), i32(cpu.lhu(prim + SPRITE_W))
+}
+
+// Commit copies of textured sprite `prim` over columns from..to, its picture
+// repeating every width from its left edge.
+@(private = "file")
+sprite_repeat :: proc(layer, prim: u32, from, to: i32) {
+	x0, w := piece_span(prim, SPRITE_BYTES)
+	u := i32(cpu.lbu(prim + SPRITE_U))
+	for x := from; x < to && w > 0 && pool_room(SPRITE_BYTES); {
+		off := (x - x0) %% w
+		n := min(w - off, to - x)
+		at := add_copy(layer, prim, SPRITE_BYTES, false)
+		cpu.sh(at + SPRITE_X, u32(x))
+		cpu.sh(at + SPRITE_W, u32(n))
+		cpu.sb(at + SPRITE_U, u32(u + off))
+		commit(layer, SPRITE_BYTES)
+		x += n
+	}
+}
+
 // The columns after which texture window command `word` repeats its tile: 0
 // without a window, -1 for a mask that does not repeat it that way.
 @(private = "file")
@@ -334,27 +485,32 @@ still_quad :: proc(layer, prim: u32, window, margin: i32) {
 		return
 	}
 	period := window > 0 ? w / window * window : w
-	if period <= 0 {
-		return
-	}
-	for side in ([2][2]i32{{-margin, 0}, {SCREEN_W, SCREEN_W + margin}}) {
-		for x := side[0]; x < side[1] && pool_room(QUAD_BYTES); {
-			from := x %% period
-			n := min(period - from, side[1] - x)
-			at := add_copy(layer, prim, QUAD_BYTES, false)
-			for i in 0 ..< 4 {
-				// Corners 0 and 1 run along the top edge, 2 and 3 the bottom.
-				col := from + i32(i % 2) * n
-				edge := i & 2
-				cpu.sh(at + QUAD_X[i], u32(x + col - from))
-				for k in u32(0) ..< 2 {
-					a, b := i32(cpu.lbu(prim + QUAD_U[edge] + k)), i32(cpu.lbu(prim + QUAD_U[edge + 1] + k))
-					cpu.sb(at + QUAD_U[i] + k, u32(a + (b - a) * col / w))
-				}
+	quad_repeat(layer, prim, period, -margin, 0)
+	quad_repeat(layer, prim, period, SCREEN_W, SCREEN_W + margin)
+}
+
+// Commit copies of textured quad `prim` over columns from..to, its picture
+// repeating every `period` columns (0: its own width) from its left edge.
+@(private = "file")
+quad_repeat :: proc(layer, prim: u32, period, from, to: i32) {
+	x0, w := piece_span(prim, QUAD_BYTES)
+	period := period != 0 ? period : w
+	for x := from; x < to && period > 0 && pool_room(QUAD_BYTES); {
+		off := (x - x0) %% period
+		n := min(period - off, to - x)
+		at := add_copy(layer, prim, QUAD_BYTES, false)
+		for i in 0 ..< 4 {
+			// Corners 0 and 1 run along the top edge, 2 and 3 the bottom.
+			col := off + i32(i % 2) * n
+			edge := i & 2
+			cpu.sh(at + QUAD_X[i], u32(x - off + col))
+			for k in u32(0) ..< 2 {
+				a, b := i32(cpu.lbu(prim + QUAD_U[edge] + k)), i32(cpu.lbu(prim + QUAD_U[edge + 1] + k))
+				cpu.sb(at + QUAD_U[i] + k, u32(a + (b - a) * col / w))
 			}
-			commit(layer, QUAD_BYTES)
-			x += n
 		}
+		commit(layer, QUAD_BYTES)
+		x += n
 	}
 }
 
