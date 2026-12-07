@@ -104,7 +104,9 @@ up, fix or open up what it already does.
   from the battle code. See docs/battle.md "Item descriptions".
 - Save anywhere from the camp menu; autosave on entering each field map to
   the slot 2 card (save 15 by default), so card 1 saves are never
-  overwritten.
+  overwritten. A save holds no scene-made objects: the canyon's dusk after
+  the fall (0414.2, made by the sunset scene in its area code) is made again
+  when such a save resumes there (`qol/dusk.odin`).
 - Setting screen: a fifth command, Extras, with every port option; the
   Buttons screen redrawn as a controls screen.
 - Title and Quit *(not a game feature)*: two more Setting commands, Title

@@ -45,10 +45,6 @@ MESSAGE_TEXT :: 12
 @(private = "file")
 MESSAGE_MAX :: 72
 
-// Per-area progress words, u32 at AREA_WORDS + area * 4.
-@(private = "file")
-AREA_WORDS :: 0x8011b7d0
-
 @(private = "file")
 Objective :: struct {
 	area, bit: u32, // the bit set once the beat is done

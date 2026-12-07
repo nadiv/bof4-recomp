@@ -172,12 +172,6 @@ FADE_STEP :: 2
 @(private = "file")
 FADE_COUNT_LAST :: 30
 @(private = "file")
-MODEL_OBJS :: 0x801192cc // the other objects (models), MODEL_OBJ_COUNT of MODEL_OBJ_SIZE bytes; u8 +0 0 when free
-@(private = "file")
-MODEL_OBJ_SIZE :: 156
-@(private = "file")
-MODEL_OBJ_COUNT :: 32
-@(private = "file")
 OBJ_KIND :: 1
 // The fade task is a model object of kind (+1) 4: the object loop runs that
 // kind through 801cdf5c, whose call of FOLLOWER_FADE returns to FADE_RET.

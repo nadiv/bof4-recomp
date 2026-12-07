@@ -156,12 +156,6 @@ PARTY_COUNT :: 3
 @(private = "file")
 AWAY :: 0x40000000 // the party's x moved by this while a neighbour's people run
 @(private = "file")
-MODEL_OBJS :: 0x801192cc // the other objects (models), MODEL_OBJ_COUNT of MODEL_OBJ_SIZE bytes; u8 +0 0 when free
-@(private = "file")
-MODEL_OBJ_SIZE :: 156
-@(private = "file")
-MODEL_OBJ_COUNT :: 32
-@(private = "file")
 OBJ_SHOWN :: 0x2 // u8 +0 of an object: COLLECT lists it
 @(private = "file")
 OBJ_MODEL :: 0x4 // listed as a model, drawn by MODEL_OBJECTS_DRAW (else a sprite)

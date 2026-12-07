@@ -17,6 +17,7 @@ WORLD_ID :: 0x229
 GAME_MODE :: 0x80114850 // u16: 1 loading, 2 field, 4 event, 5 battle, 6 camera turn, 7 shop
 PLAY_HOURS :: 0x8011ad90 // u32
 PLAY_MINUTES :: 0x8011ad94 // u8
+AREA_WORDS :: 0x8011b7d0 // per-area progress words, u32 at AREA_WORDS + area * 4
 CHAR_RECORDS :: 0x8011a94c // the character records, name at +0; char_record() finds one
 CHAR_RECORD_SIZE :: 0x98
 CHAR_COUNT :: 7
@@ -44,6 +45,9 @@ MAP_SECTION :: 0x8011c946 // u16 (most read the low byte), the section: the inde
 MAP_BLOCK :: 0x8011c954 // u32, the map's data block
 AREA_KIND :: 0x801d91f0 // FLD: a0 FIELD_MAP; v0 1 on the world map / where the party may save
 PARTY_OBJ :: 0x80116fb0 // the party's field objects, 0xfc bytes each
+MODEL_OBJS :: 0x801192cc // the other objects (models), MODEL_OBJ_COUNT of MODEL_OBJ_SIZE bytes; u8 +0 0 when free
+MODEL_OBJ_SIZE :: 156
+MODEL_OBJ_COUNT :: 32
 NPCS :: 0x801172b0 // the people; u8 +0 0 when free
 NPC_SIZE :: 200
 NPC_COUNT :: 32
