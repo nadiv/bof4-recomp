@@ -417,6 +417,7 @@ vblank :: proc() {
 	controls_vblank()
 	button_icons_vblank()
 	tracker_vblank()
+	dusk_vblank()
 	dengeki_vblank()
 	restored_vblank()
 	village_vblank()
