@@ -1314,6 +1314,17 @@ neighbours :: proc(section: u32, list: ^[MAX_NEIGHBOURS]Neighbour) -> int {
 		}
 		at := here + gap * d - there
 		quad := door(p, here, y)
+		// A doorway the section shades dark, into a neighbour lit on the
+		// other side, leads nowhere this section shows. The cave off the
+		// night canyon (0414.3) fades its floor to black at its mouth, and
+		// the canyon drawn past it stood in the dark as a lit slab of cliff.
+		// Such an exit is left to the game, fade and all.
+		inside, in_ok := tile_light(section + lp, (here + 0.5) * VIEW_PER_CELL)
+		past, past_ok := tile_light(other + lb, (there + 0.5) * VIEW_PER_CELL)
+		if in_ok && past_ok && inside < DARK_DOORWAY && past >= DARK_DOORWAY {
+			core.tracef(.Game, "sections: %x.%d doorway to %d goes from dark (%d) to lit (%d), not drawn", m, section, other, inside, past)
+			continue
+		}
 		// The arrival point in the neighbour, 256 a cell.
 		arrive := [2]f32{f32(i16(cpu.lhu(p + 6))), f32(i16(cpu.lhu(p + 8)))} / TARGET_PER_CELL
 		top := ground(other, {math.floor(arrive.x), math.floor(arrive.y)}, section, lb) * VIEW_PER_CELL / TARGET_PER_CELL
@@ -1322,6 +1333,13 @@ neighbours :: proc(section: u32, list: ^[MAX_NEIGHBOURS]Neighbour) -> int {
 	}
 	return n
 }
+
+// The brightest a section shades the floor of a doorway's exit cells for it
+// to be a dark one (tile_light: 16 is a texture's own colour). The cave's
+// mouth is 8; the rooms of the dungeon 020b have 14 and 16 there, the canyon
+// 24.
+@(private = "file")
+DARK_DOORWAY :: 10
 
 // Whether neighbour `nb` is another floor, reached by a stair through the
 // doorway, and drawn whole rather than through the doorway: a floor below
