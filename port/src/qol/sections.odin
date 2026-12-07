@@ -285,6 +285,8 @@ sections: struct {
 	// is set up again.
 	fades:   [2]u32,
 	crossing: bool,
+	// The window holds the picture from before a crossing (sections_vblank).
+	held:    bool,
 	// The camera target before the crossing, in the new section's frame,
 	// until the first view after it takes it up.
 	from:    [3]f32,
@@ -444,6 +446,7 @@ map_request :: proc() {
 	sections.fades = {cpu.lbu(FADE_IN), cpu.lbu(FADE_OUT)}
 	sections.crossing = true
 	sections.walking = true
+	sections.held = true
 	host.hold_picture = near ? CROSS_HOLD : DOOR_HOLD
 	sections.door = door
 	sections.from_on = false
@@ -477,6 +480,27 @@ field_enter :: proc() {
 		cpu.sb(FADE_IN, sections.fades[0])
 		cpu.sb(FADE_OUT, sections.fades[1])
 		host.hold_picture = min(host.hold_picture, ENTER_HOLD)
+	}
+}
+
+// The held picture fades out over the section it crossed to, which carries
+// on from it. A room in the dark does not (the cave Ryu and Nina camp in,
+// 0414.3, an island of floor in black off the lit canyon): it showed through
+// the canyon's rocks as the camera eased in, its wall and Nina ghosted over
+// them. Such an arrival is cut to instead, as the game's own fade would have
+// gone to black.
+@(private)
+sections_vblank :: proc() {
+	if !sections.held {
+		return
+	}
+	if host.hold_picture == 0 {
+		sections.held = false
+		return
+	}
+	// The last present of the hold, once the field is set up again.
+	if host.hold_picture == 1 && !sections.crossing && picture_shows_void() {
+		host.hold_cut = true
 	}
 }
 

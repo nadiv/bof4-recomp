@@ -930,7 +930,7 @@ FLOOR_POLYS :: 32 // polygons of a tile looked at
 // Whether the picture on display, the last one finished, is a quarter or
 // more pure black: every fourth pixel inside the letterbox the field's
 // scenes draw.
-@(private = "file")
+@(private)
 picture_shows_void :: proc() -> bool {
 	d := gpu.display
 	if d.depth24 {
