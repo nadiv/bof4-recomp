@@ -56,6 +56,29 @@ Every run in the recipes below reached its frame limit. The logged
 headless audio counters showed no underruns or drops where reported; this
 was not a physical playback or Vulkan test.
 
+## Field-map sweep and the void past a map edge
+
+A later sweep used `request` to jump to eight more maps from the first field
+and dumped each at all three ratios. Where the leader landed on solid ground
+the scene geometry extended into both margins: the cliff canyon `0414.2` is
+Hor+, and two forest maps (`043e.0`, `043f.0`) are Hor+ with black past the
+map's own edge.
+
+That black is by design, not a gap. The port draws scene geometry up to about
+twelve cells past the last floor tile ([graphics notes](graphics.md),
+`floor_extend`), then the void beyond it. A sky/haze backdrop can fill that
+void, but it is drawn only in the hi-res target and only for maps listed in
+[backdrop.odin](../port/src/qol/backdrop.odin): currently just Sarai
+(`0x1000`) and the canyon (`0x0414`); the code's own comment says every other
+map "keeps the black." This audit ran at `detail = 1` (no hi-res), so even
+those two show the geometry extended but no sky. Re-running `043e.0` at
+`detail = 2` still showed black past the forest edge, confirming it is absent
+from the sky list rather than a render failure.
+
+So the reachable scenes are Hor+ in geometry. Filling the far void with sky on
+more maps is a separate, per-map tuning task (each map needs its own sky and
+fog colours), not a Hor+ defect.
+
 ## Static coverage and gaps
 
 - The display path keeps the original framing when the game display is
@@ -69,10 +92,16 @@ was not a physical playback or Vulkan test.
   `SCENARIO`, 163 `BWORLD` and 202 `BMAGIC` entries are asset counts, not
   scene counts. The [disc notes](disc-files.md) identify one opening FMV;
   another `.STR` entry is not proof of another movie.
-- No unintended non-Hor+ scene was found in the samples above. The one
-  known remaining defect is the 21-pixel crater notch during the dragon
-  summon, documented in [graphics notes](graphics.md); it needs the crater
-  story route, not reachable from a blank card here, so it is not retested.
+- No unintended non-Hor+ scene was found in the samples above, including the
+  field-map sweep: every reachable scene extends its geometry into the
+  margins. The one known remaining defect is the 21-pixel crater notch during
+  the dragon summon, documented in [graphics notes](graphics.md); it needs the
+  crater story route, not reachable from a blank card here, so it is not
+  retested.
+- Optional polish, not a defect: the hi-res sky backdrop
+  ([backdrop.odin](../port/src/qol/backdrop.odin)) fills the void past a map's
+  edge for only two maps today. Adding more maps would need a tuned sky and
+  fog per map and hi-res verification against the real scene.
 - Still needed: later field and story checkpoints, summons and skill
   cinematics (`MDEMO` and summons without a MAG companion file are called
   out as uncovered in the graphics notes), minigames and fishing, and
