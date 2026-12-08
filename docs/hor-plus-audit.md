@@ -37,10 +37,11 @@ its side fill.
 | North Desert world map `0805.0` | 18450 | Wider scene (sample) | Wider scene (sample) | Same node and cursor state; the wider frame shows more map. The edge shading grows with it |
 | Dungeon `040f.0`, first section | 18950 | Intentional black void | Intentional black void | Room is an island in a black void; see `picture_shows_void` in [graphics notes](graphics.md) |
 | Battle in `040f.0` | 19450 | Wider scene (sample) | Wider scene (sample) | Same battle state; the wider frame shows more of the room at both sides |
+| Battle victory, EXP and level pages | 21810 to 21930 | Unclassified | Unclassified | Identical center; both side strips hold a banded backdrop (58 to 167 colors) and are not mirrors of the center |
 
-Of the 16 recorded checkpoints, four retain 4:3 framing, two use decorative
+Of the 17 recorded checkpoints, four retain 4:3 framing, two use decorative
 fill, one is a deliberate void, two have black side strips, four show wider
-content, and three remain unclassified. These counts are for samples, not distinct scenes.
+content, and four remain unclassified. These counts are for samples, not distinct scenes.
 Black sides were also present at the sampled frames through 2600 in `081e.0`
 and from 7900 through 8100 in `0817.0`. Both scenes draw into the margins in
 other shots. Verify any scripted matte or fade before filing a rendering bug.
@@ -97,6 +98,8 @@ quit
 `request` stands in for the story route to `040f`, so the dungeon and its
 battle are not story-accurate. The world map sample sits at present 18450,
 the dungeon at 18950 and the battle at 19450.
+
+The victory samples use the same script with `fight` and `wait 100`, `quick_victory = false` under `[battle]`, `BOF4_DUMP_FROM=19350`, and `BOF4_DUMP_EVERY=30`; every run ends at present 22245. The EXP, level-up and zenny pages occupy presents 21749 to 21962. Pixel checks matched the 4:3 center at samples 21810, 21870 and 21930, with banded, non-mirrored side strips. Whether the strips are drawn scene content or a stretched backdrop is not determined here; inspect the pictures before filing a defect.
 
 ## Reproduce the opening samples
 
