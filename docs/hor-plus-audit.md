@@ -86,6 +86,30 @@ Verified at `detail = 2`: the previously-black wedge fills with a green haze
 that blends into the canopy, the near scene stays crisp, and only the far edge
 hazes. Other biomes still need their own tuning before they are added.
 
+## Region sweep with BOF4_AUTOLOAD
+
+To reach field maps directly, the port now has
+[`BOF4_AUTOLOAD`](debugging.md): it drives the title's Load Game by itself, so
+with the autosave and `BOF4_WARP` a run resumes on any map in about a thousand
+presents instead of replaying the opening. That made a proper region sweep
+possible from a blank start.
+
+The early-game maps split cleanly by kind, which decides whether a sky backdrop
+belongs:
+
+- Open-vista outdoor maps — Sarai (desert), the canyon, and the two forests —
+  show the void past their edge, so they get a sky. All four are in the list.
+- Caves, mines and other interiors — `0400`, `0404`, `0405`, `0411` among them,
+  checked at `detail = 2` through the autoload warp — are islands of tiles in a
+  void the game draws black on purpose, the same as the Sarai shop and the
+  `040f` dungeon. A sky behind them would be wrong, so they keep the black.
+
+So the early-game sky coverage is complete: every open-vista map reached has a
+sky, and the interiors correctly stay black. Later regions (plains, snow, the
+Imperial areas, the endgame) hold more open vistas, but reaching them needs a
+save from that point; none exist in the tree here, so they are left for when a
+save is available, using the same autoload-plus-warp recipe.
+
 ## Static coverage and gaps
 
 - The display path keeps the original framing when the game display is
@@ -106,11 +130,12 @@ hazes. Other biomes still need their own tuning before they are added.
   crater story route, not reachable from a blank card here, so it is not
   retested.
 - Optional polish, not a defect: the hi-res sky backdrop
-  ([backdrop.odin](../port/src/qol/backdrop.odin)) now fills the void past a
-  map's edge for four maps (Sarai, the canyon, and forests `043e`/`043f`).
-  Adding more maps needs a tuned sky and fog per biome and hi-res verification
-  against the real scene; maps that are not reachable from a blank card here
-  were left for a route that can place the leader on them.
+  ([backdrop.odin](../port/src/qol/backdrop.odin)) fills the void past a map's
+  edge for four maps (Sarai, the canyon, and forests `043e`/`043f`) — every
+  open-vista map reachable early. The early interiors reached through the
+  autoload warp keep the black on purpose. Later regions hold more open vistas;
+  adding them needs a save from that point and a tuned sky per biome, verified
+  at hi-res.
 - Still needed: later field and story checkpoints, summons and skill
   cinematics (`MDEMO` and summons without a MAG companion file are called
   out as uncovered in the graphics notes), minigames and fishing, and
