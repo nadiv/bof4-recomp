@@ -38,9 +38,7 @@ Requirements:
 
 Steps:
 
-1. Rip your disc as a cue plus raw (2352-byte sector) bin tracks. Put
-   `Breath of Fire IV.cue`, `Breath of Fire IV (Track 1).bin` and
-   `Breath of Fire IV (Track 2).bin` in the repository root.
+1. Rip your own copy of the disc and put the image in the repository root.
 2. Run `./setup.sh` (on Windows, `setup.bat` from an
    "x64 Native Tools Command Prompt"). It does the following:
    - builds the tools into `tools/bof4tools` (`tools/build.sh`, or
@@ -64,7 +62,7 @@ own; `port/build.sh debug` (`port\build.bat debug`) adds debug info.
 
 Install Odin `dev-2026-12` or newer (see Requirements; Homebrew's `odin` builds
 this port) and SDL2 (`brew install sdl2`), then put
-the disc images in the repository root as on Linux and run `sh setup-darwin.sh`.
+the disc image in the repository root as on Linux and run `sh setup-darwin.sh`.
 It runs the same steps as `setup.sh` and builds with `port/build-darwin.sh`,
 which leaves out `-microarch` so the binary targets this Mac's CPU family; set
 `BOF4_ARCH=apple-m1` (or `apple-m4`, `x86-64-v3`) to pick one.
@@ -81,7 +79,7 @@ on the PS1.
 ### The macOS app
 
 `sh tools/bundle-darwin.sh` builds `build/Breath of Fire IV.app` after setup:
-one package with the port binary, the extracted disc and cue, SDL, and the
+one package with the port binary, the extracted disc data, SDL, and the
 Vulkan loader and MoltenVK inside `Contents`. Drag it to Applications and
 double-click it; nothing beside the `.app` is needed.
 
@@ -128,25 +126,17 @@ sh port/build-android.sh native   # only the native library
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The disc is not in the APK: it is 1.2 GB. Copy `Breath of Fire IV.cue` and
-its two `.bin` tracks into the app's external files directory, which the
-activity names in a toast on first start:
+The disc is not in the APK: it is 1.2 GB. Copy your disc image into the app's
+external files directory, which the activity names in a toast on first start:
 
 ```
 Android/data/dev.bankor.bof4/files/disc/
 ```
 
-or, with the phone attached:
+or push it there with `adb` while the phone is attached.
 
-```sh
-adb push "Breath of Fire IV.cue" "Breath of Fire IV (USA) (Track 1).bin" \
-    "Breath of Fire IV (USA) (Track 2).bin" \
-    /sdcard/Android/data/dev.bankor.bof4/files/disc/
-```
-
-The port changes into that directory, so it finds `disc/` and the cue by
-relative name exactly as on the desktop. Settings and saves live beside the
-disc, in the same external files directory.
+The port finds the disc in that directory exactly as on the desktop. Settings
+and saves live beside the disc, in the same external files directory.
 
 The screen has the buttons a mobile game would, with the game's own icons,
 and only those the moment takes, in place of a pad:
