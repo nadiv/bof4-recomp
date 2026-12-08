@@ -34,10 +34,13 @@ its side fill.
 | First controllable field `080f.0` | 25600 | Wider scene (sample) | Wider scene (sample) | Identical center, nonblack sides that are not exact mirror copies of the center edges |
 | Camp menu from `080f.0` | 26000 | Decorative fill | Decorative fill | Matched menu state and center; the backdrop quads are mirrored by the port |
 | Load game: empty card slots | 1050 | Decorative fill | Decorative fill | Matched slot-selection state and center; the backdrop quads are mirrored by the port |
+| North Desert world map `0805.0` | 18450 | Wider scene (sample) | Wider scene (sample) | Same node and cursor state; the wider frame shows more map. The edge shading grows with it |
+| Dungeon `040f.0`, first section | 18950 | Intentional black void | Intentional black void | Room is an island in a black void; see `picture_shows_void` in [graphics notes](graphics.md) |
+| Battle in `040f.0` | 19450 | Wider scene (sample) | Wider scene (sample) | Same battle state; the wider frame shows more of the room at both sides |
 
-Of the 13 recorded checkpoints, four retain 4:3 framing, two use decorative
-fill, two have black side strips, one shows wider field content, and four
-remain unclassified. These counts are for samples, not distinct scenes.
+Of the 16 recorded checkpoints, four retain 4:3 framing, two use decorative
+fill, one is a deliberate void, two have black side strips, four show wider
+content, and three remain unclassified. These counts are for samples, not distinct scenes.
 Black sides were also present at the sampled frames through 2600 in `081e.0`
 and from 7900 through 8100 in `0817.0`. Both scenes draw into the margins in
 other shots. Verify any scripted matte or fade before filing a rendering bug.
@@ -67,6 +70,33 @@ was not a physical playback or Vulkan test.
   documented crater notch in [graphics notes](graphics.md) on this pin
   before reporting it as a current defect. Separate inaccessible or
   unresolved entries from scenes checked in play.
+
+## Reproduce the later samples
+
+The world map, dungeon and battle samples start from the field sample above
+and run an autoplay script with `BOF4_CHEAT=1` and `BOF4_AUTO=route.txt`,
+with captures from present 17900 every 50 presents (`BOF4_FRAMES=70000`):
+
+```
+timeout 40000
+until field
+wait 60
+timeout 6000
+goto 20 34
+wait 300
+until world
+wait 200
+request 040f 0 512 768 0
+until field
+wait 200
+fight start
+wait 400
+quit
+```
+
+`request` stands in for the story route to `040f`, so the dungeon and its
+battle are not story-accurate. The world map sample sits at present 18450,
+the dungeon at 18950 and the battle at 19450.
 
 ## Reproduce the opening samples
 
