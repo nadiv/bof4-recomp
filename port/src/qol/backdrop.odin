@@ -63,6 +63,19 @@ CANYON :: Sky {
 	fog_most = DESERT.fog_most,
 }
 
+// A forest's floor seen past its edge: the world's own sky and haze over the
+// canopy's green, so the void beyond the trees reads as distant forest rather
+// than black.
+@(private = "file")
+FOREST :: Sky {
+	zenith  = DESERT.zenith,
+	horizon = DESERT.horizon,
+	ground  = {70, 100, 46},
+	fog_near = DESERT.fog_near,
+	fog_far  = DESERT.fog_far,
+	fog_most = DESERT.fog_most,
+}
+
 // Maps that get a sky; any other keeps the black.
 @(private = "file")
 SKIES := [?]struct {
@@ -71,6 +84,8 @@ SKIES := [?]struct {
 } {
 	{0x1000, DESERT}, // Sarai
 	{0x0414, CANYON}, // the canyon
+	{0x043e, FOREST}, // forest paths east of the desert
+	{0x043f, FOREST},
 }
 
 @(private)

@@ -3,8 +3,10 @@
 Partial audit of SLUS-01324 for [#108](https://github.com/nadiv/bof4-recomp/issues/108).
 This is a scene sample, not a complete list of widescreen exceptions.
 The audit build uses port revision `de94de6` and its pinned `ps-recomp`
-revision `8ae0031c`. No rendering changes were made: every scene sampled so
-far is already correct, so this records classifications, not fixes.
+revision `8ae0031c`. The audit itself changes no rendering: every scene
+sampled is already correct, so it records classifications. One follow-on
+change adds the hi-res sky backdrop to the forest maps `043e`/`043f` (see
+"Field-map sweep" below).
 
 Hor+ means retaining the vertical framing and center geometry while showing
 more of the scene left and right. A centered HUD, larger render buffer,
@@ -77,7 +79,12 @@ from the sky list rather than a render failure.
 
 So the reachable scenes are Hor+ in geometry. Filling the far void with sky on
 more maps is a separate, per-map tuning task (each map needs its own sky and
-fog colours), not a Hor+ defect.
+fog colours). As a first step the two forest maps were added to the sky list:
+they reuse the desert sky and haze (the same world's sky) with a forest-green
+ground, so the void past the trees reads as distant forest instead of black.
+Verified at `detail = 2`: the previously-black wedge fills with a green haze
+that blends into the canopy, the near scene stays crisp, and only the far edge
+hazes. Other biomes still need their own tuning before they are added.
 
 ## Static coverage and gaps
 
@@ -99,9 +106,11 @@ fog colours), not a Hor+ defect.
   crater story route, not reachable from a blank card here, so it is not
   retested.
 - Optional polish, not a defect: the hi-res sky backdrop
-  ([backdrop.odin](../port/src/qol/backdrop.odin)) fills the void past a map's
-  edge for only two maps today. Adding more maps would need a tuned sky and
-  fog per map and hi-res verification against the real scene.
+  ([backdrop.odin](../port/src/qol/backdrop.odin)) now fills the void past a
+  map's edge for four maps (Sarai, the canyon, and forests `043e`/`043f`).
+  Adding more maps needs a tuned sky and fog per biome and hi-res verification
+  against the real scene; maps that are not reachable from a blank card here
+  were left for a route that can place the leader on them.
 - Still needed: later field and story checkpoints, summons and skill
   cinematics (`MDEMO` and summons without a MAG companion file are called
   out as uncovered in the graphics notes), minigames and fishing, and
