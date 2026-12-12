@@ -7,8 +7,9 @@
 // The Setting screen lists Options, Buttons, Screen and Reset in its Command
 // window, with its two right-hand windows (the Setting tab) showing the
 // game's options. Its tick and its Command window draw are hand-ported with
-// the fifth row, and two more after it: Title and Quit (session.odin), each
-// taking a second press to confirm. The title screen has no game to leave, so
+// the fifth row, and three more after it: Debug (debug_menu.odin, listed with
+// [debug] menu), Title and Quit (session.odin), each of the last two taking
+// a second press to confirm. The title screen has no game to leave, so
 // its list has no Title. With the cursor on Extras the right-hand windows show the
 // option pages instead, and confirming opens them in place: the page list
 // on the left, the page's options on the right, the option's help in the
@@ -118,6 +119,7 @@ Setting_Row :: enum u8 {
 	Screen,
 	Reset,
 	Extras,
+	Debug, // jump to any map: the camp's, with [debug] menu
 	Title, // back to the title screen: the camp's only
 	Quit,
 }
@@ -171,7 +173,7 @@ ROW_Y :: 66
 ROW_STEP :: 16
 @(private = "file")
 CURSOR_W :: 0x44
-@(private = "file")
+@(private)
 CURSOR_H :: 0x10
 @(private = "file")
 TITLE_AT :: [2]int{16, 56}
@@ -182,6 +184,8 @@ TITLE_TAB :: 0x16 // the right-hand windows' "Setting" tab
 @(private = "file")
 EXTRAS_LABEL :: "Extras"
 @(private = "file")
+DEBUG_LABEL :: "Debug"
+@(private = "file")
 TITLE_LABEL :: "Title"
 @(private = "file")
 QUIT_LABEL :: "Quit"
@@ -189,6 +193,10 @@ QUIT_LABEL :: "Quit"
 EXTRAS_INFO :: "Options of this port"
 @(private = "file")
 SCREEN_INFO :: "Window, scale and frame rate"
+@(private = "file")
+DEBUG_INFO :: "Jump to any map or scene"
+@(private = "file")
+DEBUG_HELP :: "Left/Right pick, Jump goes"
 @(private = "file")
 TITLE_INFO :: "Back to the title screen"
 @(private = "file")
@@ -207,11 +215,11 @@ PAGES_W :: 72
 OPTIONS_W :: 136
 // Panel height: LIST_TOP + OPTIONS_PAGE_MAX rows + LIST_TOP for symmetric
 // margins (6 + 11*14 + 6 = 166).
-@(private = "file")
+@(private)
 PANEL_H :: 166
-@(private = "file")
+@(private)
 LIST_TOP :: 6
-@(private = "file")
+@(private)
 LIST_X :: 6
 @(private = "file")
 VALUE_GAP :: 6 // least room between an option's label and its value
@@ -227,6 +235,8 @@ setting: struct {
 	on_options:   bool,
 	// Screen's Display page is open, alone.
 	single:       bool,
+	// The Debug page is open (debug_menu.odin) in place of the option pages.
+	debug:        bool,
 	// The Extras page, kept while Display is open alone.
 	page:         Options_Page,
 	row:          int,
@@ -278,13 +288,19 @@ setting_draw_record :: proc() -> u32 {
 
 // The rows of the port's: the game has no label or Info text for them.
 @(private = "file")
-SETTING_OURS :: bit_set[Setting_Row]{.Screen, .Extras, .Title, .Quit}
+SETTING_OURS :: bit_set[Setting_Row]{.Screen, .Extras, .Debug, .Title, .Quit}
 
 // Whether the Command window lists a row: the title screen has no game to
-// leave.
+// leave or to jump about in.
 @(private = "file")
 row_listed :: proc(row: Setting_Row) -> bool {
-	return row != .Title || setting_overlay == .Camp
+	#partial switch row {
+	case .Title:
+		return setting_overlay == .Camp
+	case .Debug:
+		return setting_overlay == .Camp && debug_listed()
+	}
+	return true
 }
 
 // The rows the Command window lists now.
@@ -375,6 +391,11 @@ row_confirm :: proc(menu: u32, row: Setting_Row) {
 	case .Screen:
 		pages_open(true)
 		return
+	case .Debug:
+		debug_open()
+		setting.open, setting.debug = true, true
+		cpu.sh(COMMAND_WIN + WIN_GREY, 1)
+		return
 	case .Title, .Quit:
 		if setting.sure != row {
 			setting.sure = row
@@ -412,7 +433,7 @@ pages_open :: proc(single: bool) {
 
 @(private = "file")
 pages_close :: proc() {
-	setting.open = false
+	setting.open, setting.debug = false, false
 	cpu.sh(COMMAND_WIN + WIN_GREY, 0)
 	game_routine(SOUND, {SOUND_CANCEL, 0, 0, 0, 0})
 	dirty := false
@@ -432,6 +453,12 @@ pages_tick :: proc() {
 	repeat := cpu.lhu(PAD_REPEAT)
 	confirm := pressed & cpu.lhu(CONFIRM_MASK) != 0
 	cancel := pressed & cpu.lhu(CANCEL_MASK) != 0
+	if setting.debug {
+		if debug_tick(pressed, repeat) {
+			pages_close()
+		}
+		return
+	}
 	if setting.on_options {
 		options_tick(repeat, confirm, cancel)
 		return
@@ -507,6 +534,8 @@ command_draw :: proc() {
 		#partial switch row {
 		case .Extras:
 			menu_text(ROW_X, y, EXTRAS_LABEL, int(colour))
+		case .Debug:
+			menu_text(ROW_X, y, DEBUG_LABEL, int(colour))
 		case .Title, .Quit:
 			// Yellow once pressed: the next press does it.
 			menu_text(ROW_X, y, row == .Title ? TITLE_LABEL : QUIT_LABEL, setting.sure == row ? MENU_YELLOW : int(colour))
@@ -568,6 +597,23 @@ command_shut_step :: proc(win: u32) {
 windows_draw :: proc() {
 	rec := setting_draw_record()
 	row := Setting_Row(cpu.lbu(COMMAND_WIN + WIN_ROW))
+	if setting.debug || !setting.open && row == .Debug {
+		// The Debug page, alone in one window; with the cursor on its row it
+		// is shown but not entered.
+		x := int(i16(cpu.lhu(rec + SETTING_X)))
+		y := int(i16(cpu.lhu(rec + SETTING_Y)))
+		w := PAGES_W - 1 + OPTIONS_W
+		menu_window(x, y, w, PANEL_H)
+		game_routine(TITLE_DRAW, {u32(x + 4), u32(y - 4), TITLE_TAB, 0, 0})
+		if !setting.open {
+			// Showing the party's own map until the page is entered.
+			debug_open()
+		}
+		debug_draw(x, y, w, setting.open)
+		info := INFO_AT
+		menu_text(info.x, info.y, menu_text_fit(setting.open ? DEBUG_HELP : DEBUG_INFO, INFO_W))
+		return
+	}
 	if !setting.open && row != .Extras && row != .Screen {
 		options_screen_draw(rec)
 		if row == .Title || row == .Quit {

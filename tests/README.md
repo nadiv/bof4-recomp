@@ -61,3 +61,25 @@ changed (route finished, stair climbs, map check). To see the pictures, rerun
 the case by hand with `BOF4_DUMP=<dir> BOF4_DUMP_WINDOW=1 BOF4_DUMP_FROM=<n>`
 and without `BOF4_DUMP_HASH`. The environment `run.py` sets is in its `run()`
 function.
+
+## Hor+ sweep
+
+`hor_sweep.py` is not a regression case: it looks at the pictures. It jumps to
+every section of every field map (the arrival tiles come from `bof4tools
+map-spots`, which `setup` runs into `overlays/map_spots.tsv`), runs the port
+headless at 4:3, 16:9 and 21:9 from copies of one card pair, and scores what
+the margins show. See [the Hor+ audit](../docs/hor-plus-audit.md) for what the
+classes mean and what it found.
+
+```
+python3 tests/hor_sweep.py run port/bof4 local/sweep [-jN] [--only 0414.2 1000 ...]
+python3 tests/hor_sweep.py table local/sweep docs/hor-plus-sweep.tsv
+```
+
+The cards default to `local/c1/bof4_slot1.mcd` and `bof4_slot2.mcd`
+(`--cards DIR` for others, `--slot N.M` for the autoload slot). Any save that
+reaches field control works: the sweep then `request`s each section, as the
+story route would not. A run takes a few seconds: the 657 sections took 6.5
+minutes at `-j6` on an M-series Mac. Frames go to `local/sweep/frames` (PNG when Pillow is
+installed, else PPM); `tests/hor_review.tsv` holds the sections that were
+looked at by eye and what was seen, and `table` merges it in.

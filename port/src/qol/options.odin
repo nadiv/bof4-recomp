@@ -109,7 +109,7 @@ MIN_PAD_OPACITY :: 0.1
 
 // Options in all; checked against the table as it is built.
 @(private)
-OPTION_COUNT :: 75
+OPTION_COUNT :: 76
 
 @(private)
 options: [OPTION_COUNT]Option
@@ -157,6 +157,7 @@ options_init :: proc() {
 		{page = .System, section = "save", key = "anywhere", label = "Save anywhere", help = "The camp menu's Save works everywhere", value = &config.save_anywhere},
 		{page = .System, section = "save", key = "autosave", label = "Autosave", help = "Save on each new map, to card 2", value = &config.autosave},
 		{page = .System, section = "save", key = "autosave_slot", label = "Auto slot", help = "Save number autosave uses on card 2", value = &config.autosave_slot, lo = 1, hi = MAX_SAVE_SLOT, step = 1, format = "%.0f"},
+		{page = .System, section = "debug", key = "menu", label = "Debug menu", help = "Setting lists Debug: jump to any map", value = &config.debug_menu},
 		{page = .System, section = "masters", key = "tracker", label = "Masters", help = "Masters command in the camp menu", value = &config.masters_tracker, apply = apply_masters},
 		{page = .System, section = "masters", key = "alerts", label = "Master alerts", help = "Notice when a master can teach", value = &config.masters_alerts},
 		{page = .Look, section = "window", key = "depth_of_field", label = "Focus", help = "Soften what stands far from the leader", value = &config.window_depth_of_field, apply = apply_effects},

@@ -184,6 +184,11 @@
 //                          ; card (bof4_slot2.mcd, or BOF4_MCD2)
 //   autosave_slot = 15     ; save number on that card used by autosave
 //
+//   [debug]
+//   menu = false           ; the camp's Setting screen lists a Debug page that
+//                          ; jumps to any map (qol/debug_menu.odin); autosave
+//                          ; stays off for the run after a jump
+//
 //   [masters]
 //   tracker = true         ; the camp menu's Masters command shows
 //                          ; every master's pupil, counter, rewards and
@@ -297,6 +302,7 @@ Config :: struct {
 	autosave_slot:         int,
 	masters_tracker:       bool,
 	masters_alerts:        bool,
+	debug_menu:            bool,
 }
 
 config := Config {
@@ -407,7 +413,7 @@ init :: proc() -> bool {
 	apply_overlay()
 	bios.pad_set_rumble(1)
 	host.mouse_drag = config.camera_mouse
-	return host.window_apply(config.window) && encounter_init() && text_init() && camera_init() && movement_init() && save_init() && tracker_init() && popup_init() && learning_init() && combo_menu_init() && guard_init() && rewards_init() && damage_init() && ai_init() && ko_loss_init() && status_init() && victory_init() && quick_battle_init() && shake_init() && warp_init() && menu_draw_init() && button_text_init() && identify_init() && balance_init() && camp_menu_init() && setting_menu_init() && map_geometry_init() && collision_init() && sections_init() && fade_init() && inbetween_init() && wide_sky_init() && wide_burst_init() && wide_menu_init() && wide_shapes_init() && interiors_init() && map_mods_init() && map_editor_init() && auto_battle_init() && mouse_menus_init() && touch_ui_init() && interact_init() && world_legend_init() && dengeki_init() && restored_init() && teacher_init() && descriptions_init() && npc_swap_init() && cinematics_init() && idle_init() && autoplay_init() && autoload_init()
+	return host.window_apply(config.window) && encounter_init() && text_init() && camera_init() && movement_init() && save_init() && tracker_init() && popup_init() && learning_init() && combo_menu_init() && guard_init() && rewards_init() && damage_init() && ai_init() && ko_loss_init() && status_init() && victory_init() && quick_battle_init() && shake_init() && warp_init() && menu_draw_init() && button_text_init() && identify_init() && balance_init() && camp_menu_init() && setting_menu_init() && map_geometry_init() && collision_init() && sections_init() && fade_init() && inbetween_init() && wide_sky_init() && wide_burst_init() && wide_menu_init() && wide_shapes_init() && interiors_init() && map_mods_init() && map_editor_init() && auto_battle_init() && debug_menu_init() && mouse_menus_init() && touch_ui_init() && interact_init() && world_legend_init() && dengeki_init() && restored_init() && teacher_init() && descriptions_init() && npc_swap_init() && cinematics_init() && idle_init() && autoplay_init() && autoload_init()
 }
 
 // Follow the game's state once per emulated vblank.
@@ -431,6 +437,7 @@ vblank :: proc() {
 	balance_vblank()
 	autoplay_vblank()
 	autoload_vblank()
+	debug_vblank()
 	interiors_vblank()
 	sections_vblank()
 	touch_ui_vblank()
@@ -640,6 +647,8 @@ apply_setting :: proc(section, key, value: string) -> bool {
 		return parse_bool(value, &config.autosave)
 	case section == "save" && key == "autosave_slot":
 		return parse_int(value, 1, MAX_SAVE_SLOT, &config.autosave_slot)
+	case section == "debug" && key == "menu":
+		return parse_bool(value, &config.debug_menu)
 	case section == "masters" && key == "tracker":
 		return parse_bool(value, &config.masters_tracker)
 	case section == "masters" && key == "alerts":
