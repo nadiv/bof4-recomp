@@ -60,6 +60,7 @@ package qol
 import "core:fmt"
 import "core:math"
 import "core:slice"
+import "core:time"
 
 import "ps:psx"
 import cpu "ps:psx/cpu"
@@ -468,6 +469,7 @@ queue_inbetween :: proc() {
 	// the passes (the next frame's logic) must not add to them.
 	matrix_end()
 	inbetween.next = 0
+	cost_frame_end()
 	if smooth_rests() {
 		return
 	}
@@ -482,11 +484,23 @@ queue_inbetween :: proc() {
 	if prev.vblank == 0 || prev.held || period < 2 || period > MAX_PERIOD || !inbetween.notes[q].late.ready {
 		return
 	}
+	pictures := passes_fit(period)
+	if pictures == 0 {
+		return
+	}
 	inbetween.queued = q
 	inbetween.otag_regs = cpu.state
 	inbetween.period = period
 	inbetween.captured = 0
 	sections_pass_note()
+	if pictures < int(period - 1) {
+		// One picture halfway, now, for all the repeats: the repeats after
+		// the first show the last picture taken (host.extra_due).
+		if inbetween_pass(0.5, 0) {
+			inbetween.captured = 1
+		}
+		return
+	}
 	// The next frame's drawing takes a vblank or more of emulated time, and
 	// the repeats that fall inside it (as many as the longest of the last
 	// few frames' drawings covered) get their pictures now.
@@ -497,6 +511,110 @@ queue_inbetween :: proc() {
 		}
 	}
 	inbetween.next = now + 1
+}
+
+// Smooth motion draws a frame's pictures only when they fit: the last game
+// frames' work without passes (host.vblank_busy, summed over the frame's
+// vblanks) plus that many passes, against the vblanks the frame has. A
+// phone in a forest is some 15% short of the passes, and the older way
+// (the rests below alone) found that out by drawing them for half a second
+// every half minute, falling behind each time: a stutter, then 30 frames a
+// second. Passes that stop fitting stop at once, with no stutter, and come
+// back when the frames get lighter. A frame of three vblanks whose two
+// pictures do not fit gets one, halfway: in a phone's fern forest, where
+// the game itself runs at 20 frames a second, the picture then moves twice
+// a frame instead of once. While none fit, one pass is drawn now and then
+// to measure them again.
+@(private = "file")
+cost: struct {
+	// Since the last send: the vblanks' work, the vblanks, the passes' time
+	// and count, and whether a vblank was unpaced.
+	busy, pass:      time.Duration,
+	vblanks, passes: int,
+	unpaced:         bool,
+	// Smoothed: a game frame's work without passes and one pass, in ns.
+	frame, one:      f64,
+	paced:           bool,
+	// Pictures a frame got at the last choice.
+	shown:           int,
+	probe_at:        u64,
+	field:           time.Duration,
+}
+
+// The share of a frame's vblanks its work and passes may take to start
+// drawing passes, and to go on drawing them: apart, so a frame near the
+// line does not flicker between the two.
+@(private = "file")
+FIT_START :: 0.85
+@(private = "file")
+FIT_STAY :: 0.95
+// Passes not fitting are measured again after PROBE_NEAR vblanks when
+// within PROBE_UNDER of fitting, after PROBE_FAR otherwise.
+@(private = "file")
+PROBE_NEAR :: 600
+@(private = "file")
+PROBE_FAR :: 1800
+@(private = "file")
+PROBE_UNDER :: 1.25
+
+// Present hook's share: add the last vblank's work.
+@(private = "file")
+cost_vblank :: proc() {
+	busy, field, ok := host.vblank_busy()
+	if !ok {
+		cost.unpaced = true
+		return
+	}
+	cost.busy += busy
+	cost.vblanks += 1
+	cost.field = field
+}
+
+// A game frame was sent: fold its work and its passes into the smoothed
+// costs, and start the next frame's.
+@(private = "file")
+cost_frame_end :: proc() {
+	cost.paced = !cost.unpaced && cost.vblanks > 0
+	if cost.paced {
+		frame := f64(max(cost.busy - cost.pass, 0))
+		cost.frame = cost.frame == 0 ? frame : cost.frame + (frame - cost.frame) / 4
+		if cost.passes > 0 {
+			one := f64(cost.pass) / f64(cost.passes)
+			cost.one = cost.one == 0 ? one : cost.one + (one - cost.one) / 4
+		}
+	}
+	cost.busy, cost.pass, cost.vblanks, cost.passes, cost.unpaced = 0, 0, 0, 0, false
+}
+
+// How many pictures to draw for a frame of `period` vblanks: one for each
+// repeat, or one halfway, or none. One for each, when the vblanks are not
+// paced (headless, fast-forward): nothing to keep up.
+@(private = "file")
+passes_fit :: proc(period: u64) -> int {
+	all := int(period - 1)
+	if !cost.paced {
+		return all
+	}
+	budget := f64(cost.field) * f64(period)
+	fits :: proc(n: int, budget: f64) -> bool {
+		return cost.frame + cost.one * f64(n) <= budget * (n <= cost.shown ? FIT_STAY : FIT_START)
+	}
+	n := fits(all, budget) ? all : fits(1, budget) ? 1 : 0
+	if n != cost.shown && .Game in core.trace.active {
+		core.tracef(.Game, "inbetween: %d of %d pictures fit: frame %.1f ms + %.1f ms a pass, of %.1f ms", n, all, cost.frame / 1e6, cost.one / 1e6, budget / 1e6)
+	}
+	cost.shown = n
+	now := cpu.vblanks()
+	if n > 0 {
+		cost.probe_at = now
+		return n
+	}
+	need := cost.frame + cost.one
+	if now - cost.probe_at > (need <= budget * PROBE_UNDER ? PROBE_NEAR : PROBE_FAR) {
+		cost.probe_at = now
+		return 1
+	}
+	return 0
 }
 
 // Smooth motion rests while the machine is behind the console's pace
@@ -545,6 +663,7 @@ smooth_rests :: proc() -> bool {
 // picture is left out, and the repeat shows the one before.
 @(private = "file")
 inbetween_present :: proc() {
+	cost_vblank()
 	if inbetween.next == 0 || io.events_frozen || inbetween.drawing || !host.display_repeats() {
 		return
 	}
@@ -569,6 +688,11 @@ inbetween_present :: proc() {
 // full.
 @(private = "file")
 inbetween_pass :: proc(f: f64, index: int) -> bool {
+	start := time.tick_now()
+	defer {
+		cost.pass += time.tick_since(start)
+		cost.passes += 1
+	}
 	ok, missed := inbetween_draw(f, index, true)
 	if !missed {
 		return ok
