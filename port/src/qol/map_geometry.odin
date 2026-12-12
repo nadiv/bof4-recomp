@@ -965,7 +965,13 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // planks across the sky. The dragon's summon over the forest is such a sky
 // too: the floor stood in it as dark blocks.
 //
+// Nor on the canyon (0414): its ground ends at cliffs, over a void the 4:3
+// picture shows as it is, white. The copies stood in that void as loose
+// diamonds, strips and flat slabs in the margins, never as ground.
+//
 // It takes only packets the game's drawing leaves spare (floor_share).
+@(private = "file")
+FLOOR_ENDS_MAP :: 0x0414 // the canyon
 @(private = "file")
 FLOOR_SPAN :: 64 // cells across the grid, centred on the window
 @(private = "file")
@@ -1279,7 +1285,7 @@ floor_continue :: proc(c: ^Floor_Cell, gx, gz: i32, round: u8, f: [2]i32) -> boo
 
 @(private = "file")
 floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
-	if !w.grown || runs <= 0 || !w.open && picture_shows_void(faded = true) || wide_sky_still() {
+	if !w.grown || runs <= 0 || !w.open && picture_shows_void(faded = true) || wide_sky_still() || cpu.lhu(MAP_ID) == FLOOR_ENDS_MAP {
 		return
 	}
 	// The grid's cells the runs fill, and the box round them.
