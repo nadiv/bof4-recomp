@@ -85,7 +85,7 @@ odin build "$here/src" -out:"$lib/libbof4.so" -build-mode:shared \
 	-use-separate-modules -o:"${BOF4_OPT:-speed}" \
 	-collection:ps="${PS_RECOMP:-$root/ps-recomp}" \
 	-define:ENV_PREFIX=BOF4_ \
-	-extra-linker-flags:"-L$sdl_build"
+	-extra-linker-flags:"-L$sdl_build -Wl,-Bsymbolic-functions"
 
 cp "$sdl_build/libSDL2.so" "$lib/libSDL2.so"
 echo "== native library:"
