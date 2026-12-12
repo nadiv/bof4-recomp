@@ -22,6 +22,51 @@ instance at a time: two share the memory card files.
 | `BOF4_NPC_SPRITE=<from>:<to>[:<x>,<z>]` | every NPC spawned with sprite `<from>` (hex) gets sprite `<to>`, standing at tile x,z (decimal) when given; every spawn is printed as `npc sprite S at x,z script N`, so `0:0` lists a map's NPCs. For looking at sprites a map's sprite table lists but no NPC shows (field.md NPCs) |
 | `BOF4_ENEMY_STATS=<hp>,<exp>,<zenny>` | every enemy record gets this HP, EXP and zenny (decimal) before the battle setup copies it; with `[battle] balance` and `BOF4_TRACE=game` the scaled values are logged as `balance: enemy ...` (battle.md Rebalanced mode) |
 
+## Debug page: jump to any map
+
+The camp's Setting screen can list a **Debug** page that jumps to any field
+map without playing to it, to check a scene by hand on a desktop or a phone.
+It is off until `[debug] menu = true` (or Extras, System, "Debug menu"); then
+Debug sits between Extras and Title. The page has four rows:
+
+| Row | Left/Right |
+|---|---|
+| Area | Towns (`AREAM`), Rooms (`AREAS`), Routes (`AREAD`: dungeons and outdoor routes), World (`AREAE`: world map nodes and event scenes) |
+| Map | the area's maps by id, in hex; held, the step grows from 1 to 4 to 16 |
+| Section | the map's sections |
+| Jump | Confirm goes (Confirm on another row moves to Jump) |
+
+The page opens on the party's own map, and shows the file, the section list,
+the tile the party arrives at and a name where the notes give one. A phone's
+swipe steps Left/Right in a menu.
+
+Jump backs out of the Setting screen and the camp with Cancel presses, waits
+for the party to have control (or the world map) and asks for the map as a
+story script's map request does: the autoplay `request` command's path
+(`script_request`), so the load, fades and area code are the game's own. The
+arrival is where the game's own exits arrive; a section none leads to gets an
+open floor cell (below).
+
+- **Autosave is off for the rest of the run after a jump.** A jump leaves the
+  story where it was, and the autosave on the new map would write that to
+  card 2 over a real save. A save made by hand from the camp is still the
+  player's to make.
+- **Some scenes need the story.** `048c`, `0817`, `081f` and `084e` stopped
+  the port headless (it ran code through tables a story scene fills in
+  first), and the page notes them. Event scenes may not give the party
+  control at all: the camp is not reachable there until the scene ends.
+- **The spots** are `overlays/map_spots.bin`, built from the disc by
+  `tools/bof4tools map-spots disc/BIN overlays` (setup runs it) and compiled
+  into the port, next to `map_spots.tsv`, the same table to read: per map and
+  section, the arrival x, z (256 a cell), facing, the number of open floor
+  cells and where the spot came from. A section is a run of the map block's
+  floor descriptors (field.md, Sections); the spot is the arrival of the
+  first exit, by source map, that leads to it, or the open cell with the most
+  open neighbours nearest the grid's middle (`grid`) when none does.
+  374 maps, 657 sections: 489 from an exit, 167 from the grid, and `047a` has
+  no open cell at all. Three exits (to `0407.2`, `045d.1`, and `fffe`) lead
+  to sections the maps do not have.
+
 ## Recording and replaying
 
 `BOF4_DEBUG_DIR=<dir>` writes every pad state, camera drag and pointer move to

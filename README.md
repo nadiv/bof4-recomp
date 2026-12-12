@@ -45,7 +45,9 @@ Steps:
      `tools\build.bat` on Windows);
    - extracts the disc's files to `disc/` (`bof4tools disc-extract`);
    - checks that the executable is the US release;
-   - extracts the code overlays to `overlays/` (`bof4tools emi-extract`);
+   - extracts the code overlays to `overlays/` (`bof4tools emi-extract`) and
+     the arrival spot of every map section (`bof4tools map-spots`, for the
+     Debug page);
    - recompiles everything into `port/src/rec` (ps-recomp's recompiler, with
      `tools/recomp.tsv`);
    - builds the port (`port/build.sh`, or `port\build.bat` on Windows,

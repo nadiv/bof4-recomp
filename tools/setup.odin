@@ -37,6 +37,10 @@ setup_main :: proc(args: []string) {
 		print("%d unique overlays", emi_extract("disc/BIN", "overlays"))
 		flush()
 	}
+	if !os.is_file("overlays/map_spots.bin") {
+		map_spots("disc/BIN", "overlays")
+		flush()
+	}
 	// The recompiler warns about each branch in a delay slot it handles;
 	// the counts it prints are what matter here.
 	o := mips.load_options("tools/recomp.tsv")

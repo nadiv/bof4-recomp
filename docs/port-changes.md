@@ -109,6 +109,9 @@ up, fix or open up what it already does.
   when such a save resumes there (`qol/dusk.odin`).
 - Setting screen: a fifth command, Extras, with every port option; the
   Buttons screen redrawn as a controls screen.
+- Debug *(not a game feature)*: with `[debug] menu = true`, a Setting command
+  that jumps to any field map and section without playing to it, for checks
+  by hand (docs/debugging.md "Debug page"); autosave stays off after a jump.
 - Title and Quit *(not a game feature)*: two more Setting commands, Title
   (the camp menu's Setting only) and Quit; the first press asks, the second
   acts. Quit closes the game as the window's close button does. Title starts

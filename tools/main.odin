@@ -34,6 +34,7 @@ TOOLS := [?]Tool {
 	{"story-flags", STORY_FLAGS_USAGE, story_flags_main},
 	{"exit-graph", EXIT_GRAPH_USAGE, exit_graph_main},
 	{"map-block", MAP_BLOCK_USAGE, map_block_main},
+	{"map-spots", MAP_SPOTS_USAGE, map_spots_main},
 	{"floors-png", FLOORS_PNG_USAGE, floors_png_main},
 	{"add-layer-1000", ADD_LAYER_1000_USAGE, add_layer_1000_main},
 	{"audio-check", AUDIO_CHECK_USAGE, audio_check_main},
