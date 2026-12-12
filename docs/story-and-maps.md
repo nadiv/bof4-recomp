@@ -32,6 +32,13 @@ map overlays):
 tools/bof4tools exit-graph overlays
 ```
 
+To list each map's sections and the tile to arrive at (the Debug page's
+table):
+
+```sh
+tools/bof4tools map-spots disc/BIN overlays   # writes overlays/map_spots.tsv
+```
+
 Some known maps:
 
 | Map | What |
