@@ -1,7 +1,9 @@
-# Hor+ audit: opening through Sarai
+# Hor+ audit
 
-Partial audit of SLUS-01324 for [#108](https://github.com/nadiv/bof4-recomp/issues/108).
-This is a scene sample, not a complete list of widescreen exceptions.
+Audit of SLUS-01324 for [#108](https://github.com/nadiv/bof4-recomp/issues/108)
+and [#121](https://github.com/nadiv/bof4-recomp/issues/121). The first part runs
+every field-map section; the rest is the earlier sample from the opening
+through Sarai, which also covers the title, camp, battle and victory screens.
 The audit build uses port revision `de94de6` and its pinned `ps-recomp`
 revision `8ae0031c`. The audit itself changes no rendering: every scene
 sampled is already correct, so it records classifications. One follow-on
@@ -11,6 +13,93 @@ change adds the hi-res sky backdrop to the forest maps `043e`/`043f` (see
 Hor+ means retaining the vertical framing and center geometry while showing
 more of the scene left and right. A centered HUD, larger render buffer,
 mirrored ornament, or wide transition alone does not establish Hor+.
+
+## Every field-map section
+
+[`tests/hor_sweep.py`](../tests/README.md#hor-sweep) jumps to each of the 657
+sections of the 374 field maps with the autoplay `request` (the arrival tile of
+each comes from `bof4tools map-spots`) and runs the port headless three times
+from copies of the same cards: 4:3, 16:9 (52 extra columns a side) and 21:9
+(120). The 4:3 frame is the control; the wide frames at the same present are
+scored on what the margins hold. [hor-plus-sweep.tsv](hor-plus-sweep.tsv) has a
+row per section, and `tests/hor_review.tsv` what was seen by eye.
+
+The build is `main` at `393b90c` with `ps-recomp` `4f74932`, run on macOS arm64
+with the software renderer at `detail = 1`, from a save in the cliff canyon (`0414.2`).
+The hi-res sky backdrop (`detail = 2`) is not in these pictures. `request`
+stands in for the story route, so a map that needs story state may not run (see
+below); a second sweep run reproduced the first's classes and exit codes on all
+657 sections.
+
+| Area | Sections | wide | void both | void left | void right | black scene | clipped | mirror | no control | crash |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Towns (`10xx`) | 60 | 56 | 0 | 3 | 0 | 1 | 0 | 0 | 9 | 0 |
+| Rooms (`02xx`) | 150 | 39 | 58 | 31 | 22 | 0 | 0 | 0 | 2 | 0 |
+| Routes (`04xx`) | 346 | 156 | 67 | 61 | 53 | 7 | 1 | 1 | 23 | 4 |
+| World (`08xx`) | 101 | 72 | 11 | 2 | 7 | 9 | 0 | 0 | 19 | 5 |
+| All | 657 | 323 | 136 | 97 | 82 | 17 | 1 | 1 | 53 | 9 |
+
+The first seven columns sum to the sections. *No control* and *crash* count
+how the run went, so they overlap those columns.
+
+- **wide**: both margins hold scene, and are not a reflection of the picture's
+  edge. This is a measurement, not a judgement that the scene is right.
+- **void**: the margin on that side is black, and the picture's edge beside it
+  is dark. That is the scene's own void ([graphics notes](graphics.md),
+  `picture_shows_void`): a room is an island in black, and a map ends where its
+  floor ends. The rooms are almost all this, by design.
+- **black scene**: the 4:3 picture itself is black (a text card, or an event
+  that had not started).
+- **clipped**: bright scene to the 4:3 edge, then black (`0401.0`).
+  **mirror**: the margin is the picture's edge reflected (`0405.3`, a nearly
+  black cave).
+- **no control** (exit 3): the run never got control back in 900 presents, so
+  the frame is whatever was on screen then: an event, the world map, a
+  cutscene. The class is of that picture, which may not be the map's usual
+  view. **crash** (exit 1): see below.
+
+### What was looked at by eye
+
+One frame of every map whose emptier margin was under 90 percent filled (the
+emptiest section of each), and the 24 route, world and town sections where the
+picture's edge jumps most against the margin beside it. Sections outside both
+sets are scored by the numbers only, so an empty `review` column in the table
+means not flagged, not checked clean.
+
+| Tag | Seen | Sections |
+|---|---|---|
+| `picture_43` | a full-screen prerendered picture stays 4:3, geometry or black beside it | `0401.0` `0421.0` `1018.0` |
+| `off_centre` | the picture widened to one side only | `047a.0` |
+| `edge_cut` | scene stops at the 4:3 edge, black beyond | `04aa.0` |
+| `seam` | the margin is floor tiles repeated, not a continuation | `042d.0` `1004.0` `100b.0` `0495.0` `046b.0` `0442.0` `049b.0` |
+| `floor_tile` | a lit room or ruin with a margin of repeated floor | `0436.3` `0478.2` `045b.0` `0464.2` `0464.6` `0487.1` `0487.3` `0461.4` `0461.6` `0462.2` `0402.5` `0828.1` |
+| `void_sky` | outdoor map: hard edge, black beyond; a sky backdrop would fill it | `0415.0` `0434.0` `0448.0` `044f.0` `0450.0` `0451.0` `0458.0` `0489.0` `0491.0` `0493.0` `0496.0` `046c.0` `047d.0` `0823.1` `084a.0` `1032.0` |
+
+The first three tags are the scenes that are not Hor+: the picture is a
+prerendered full screen and the port does not extend it
+([#122](https://github.com/nadiv/bof4-recomp/issues/122)). `seam`, `floor_tile`
+and `edge_cut` are the floor continuation (`floor_extend`) showing where it
+copies a map's edge tiles rather than continuing the scene
+([#123](https://github.com/nadiv/bof4-recomp/issues/123)); the 4:3 picture is
+untouched. `void_sky` is the black the forests had before they were added to
+the sky list ([#124](https://github.com/nadiv/bof4-recomp/issues/124)). Caves,
+mines and rooms that are black islands are not defects and carry no tag.
+
+### Sections the sweep could not judge
+
+- **Crash** (9): `048c.0` to `048c.3`, `0817.0`, `081f.0` to `081f.2`, `084e.0`.
+  The recompiled code stops with a reserved instruction or a call through an
+  empty table, most likely because these event maps need scenario state the
+  save does not have. The Debug page (PR #120) flags them. They need a save
+  from that point.
+- **Black scene** (17): `048c.0-3` and `0817.0`, `081f.0-2` (the crashes
+  above, drawn black), `048f.0-2`, `081d.0`, `081e.0-3`, `084d.0`, `102f.0`.
+  The opening scenes `0817` and `081e` were checked on the real route in the
+  sample below and are Hor+; with `request` they show black.
+- **No control** (53): `020d.0` `022d.0` `0400.0` `040e.0` `040f.1` `0410.0` `0414.3` `0414.4` `0421.0` `0439.0` `044c.0` `0452.0` `0452.2` `0452.5` `046f.0` `0477.0` `047a.0` `047c.0` `047c.1` `047c.2` `048d.0` `048f.0` `048f.1` `048f.2` `049b.0` `0801.0` `0802.0` `0805.0` `0807.0` `0810.0` `081d.0` `081d.1` `081e.0` `081e.1` `081e.2` `081e.3` `0820.0` `0821.0` `0823.0` `0824.0` `082e.0` `0830.0` `0832.0` `084b.0` `1000.0` `1002.0` `1003.0` `1005.0` `1009.0` `100b.0` `1010.0` `1011.0` `1021.0`.
+
+Not covered at all: battle backgrounds, summons, movies, fishing and other
+minigames, credits.
 
 ## Matched captures
 
@@ -123,12 +212,12 @@ save is available, using the same autoload-plus-warp recipe.
   `SCENARIO`, 163 `BWORLD` and 202 `BMAGIC` entries are asset counts, not
   scene counts. The [disc notes](disc-files.md) identify one opening FMV;
   another `.STR` entry is not proof of another movie.
-- No unintended non-Hor+ scene was found in the samples above, including the
-  field-map sweep: every reachable scene extends its geometry into the
-  margins. The one known remaining defect is the 21-pixel crater notch during
-  the dragon summon, documented in [graphics notes](graphics.md); it needs the
-  crater story route, not reachable from a blank card here, so it is not
-  retested.
+- No unintended non-Hor+ scene was found in the samples of the opening
+  through Sarai. The all-section sweep above did find some: three prerendered
+  pictures left at 4:3 (`0401.0`, `0421.0`, `1018.0`) and one widened to a
+  side only (`047a.0`). The other known defect is the 21-pixel crater notch
+  during the dragon summon, documented in [graphics notes](graphics.md); it
+  needs the crater story route, so it is not retested.
 - Optional polish, not a defect: the hi-res sky backdrop
   ([backdrop.odin](../port/src/qol/backdrop.odin)) fills the void past a map's
   edge for four maps (Sarai, the canyon, and forests `043e`/`043f`) — every

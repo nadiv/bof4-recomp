@@ -1,0 +1,41 @@
+section	tag	note
+0401.0	picture_43	full-screen sunset picture, black bars both sides
+0421.0	picture_43	sunset picture stays 4:3, terrain beside it
+1018.0	picture_43	tower painting stays 4:3, tiled floor geometry beside it
+047a.0	off_centre	cloud picture widened right only, left margin black
+04aa.0	edge_cut	water and cliff end at the 4:3 edge, black beyond
+042d.0	seam	margin is floor tiles repeated, does not continue the picture
+1004.0	seam	margin is floor tiles repeated, does not continue the picture
+100b.0	seam	margin is floor tiles repeated, does not continue the picture
+0495.0	seam	margin is floor tiles repeated, does not continue the picture
+046b.0	seam	margin is floor tiles repeated, does not continue the picture
+0442.0	seam	margin is floor tiles repeated, does not continue the picture
+049b.0	seam	margin is floor tiles repeated, does not continue the picture
+0436.3	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0478.2	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+045b.0	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0464.2	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0464.6	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0487.1	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0487.3	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0461.4	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0461.6	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0462.2	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0402.5	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0828.1	floor_tile	room or ruin: margin is repeated floor tiles around a lit area
+0415.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0434.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0448.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+044f.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0450.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0451.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0458.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0489.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0491.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0493.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0496.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+046c.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+047d.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+0823.1	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+084a.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
+1032.0	void_sky	outdoor map: hard map edge, black beyond, a sky backdrop would fill it
