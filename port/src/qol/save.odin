@@ -150,8 +150,9 @@ field_tick :: proc() {
 		save.control_at = now
 	}
 	// With autosave off, the map counts as saved, so turning it on saves
-	// from the next map on.
-	if !config.autosave {
+	// from the next map on. After a debug jump (debug_menu.odin) it is off
+	// whatever the setting: the story is not where the save would say.
+	if !config.autosave || debug_jumped() {
 		save.saved_map = map_id
 	}
 	if map_id == save.saved_map || now - save.control_at < AUTOSAVE_SETTLE {
