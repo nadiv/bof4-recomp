@@ -24,7 +24,8 @@ builds the port.
 | [text-and-ui.md](text-and-ui.md) | Text drawing, dialogue boxes, button-icon codes, menus, controls, screen fades. |
 | [battle.md](battle.md) | Combatant records in battle, skill cinematics. |
 | [graphics.md](graphics.md) | Ordering table, map tiles and models, sprites, GTE, and what the port's renderer adds. |
-| [hor-plus-audit.md](hor-plus-audit.md) | Matched 4:3, 16:9 and 21:9 samples from boot through Sarai, their classifications, and remaining coverage. |
+| [hor-plus-audit.md](hor-plus-audit.md) | Every field-map section at 4:3, 16:9 and 21:9, what is not Hor+ and what could not be judged; and the earlier samples from boot through Sarai. |
+| [hor-plus-sweep.tsv](hor-plus-sweep.tsv) | One row per field-map section: how the run went, what the margins show, review tag. |
 | [debugging.md](debugging.md) | Every `BOF4_*` environment variable: tracing, dumps, input scripts, warps, the test autopilot. |
 | [port-changes.md](port-changes.md) | Everything the port adds to or changes from the original game, by area, with the setting for each. |
 | [wizard-mode.md](wizard-mode.md) | What the fan Wizard Mode hard mod changes (reference for balance work). |
