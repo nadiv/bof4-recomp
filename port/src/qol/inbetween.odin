@@ -484,6 +484,14 @@ queue_inbetween :: proc() {
 	if prev.vblank == 0 || prev.held || period < 2 || period > MAX_PERIOD || !inbetween.notes[q].late.ready {
 		return
 	}
+	if cpu.lhu(GAME_MODE) == GAME_MODE_BATTLE && !cur.cut_in && pose_still(prev, cur) && matrix_logs_same((q + NOTES - 1) % NOTES, q) {
+		// A battle moves its fighters and effects itself, through matrices
+		// or not at all: with no camera, object or matrix moved, a pass would
+		// draw the frame's own picture again, which the repeats show anyway.
+		// Fou-Lu's battles drew one, or two when the pass read VRAM it had
+		// left undrawn, every frame, to a phone's limit.
+		return
+	}
 	pictures := passes_fit(period)
 	if pictures == 0 {
 		return
@@ -556,6 +564,9 @@ PROBE_NEAR :: 600
 PROBE_FAR :: 1800
 @(private = "file")
 PROBE_UNDER :: 1.25
+
+@(private = "file")
+GAME_MODE_BATTLE :: 5
 
 // Present hook's share: add the last vblank's work.
 @(private = "file")
@@ -875,6 +886,22 @@ pose_blend :: proc(prev, cur: ^Pose, f: f64) -> (camera_moved: bool) {
 		core.tracef(.Game, "inbetween: f %.2f, %d of %d objects moved, %d camera fields snapped", f, moved, cur.count, snapped)
 	}
 	return
+}
+
+// Whether a pass from pose prev to cur would move nothing (pose_blend): the
+// camera and the third-person state as they were, and every object of cur
+// that prev has where it stood.
+@(private = "file")
+pose_still :: proc(prev, cur: ^Pose) -> bool {
+	if prev.camera != cur.camera || prev.tp != cur.tp {
+		return false
+	}
+	for i in 0 ..< cur.count {
+		if j := pose_find(prev, cur.addr[i], i); j >= 0 && prev.pos[j] != cur.pos[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // Index of obj in p, trying `hint` first; -1 when absent.
