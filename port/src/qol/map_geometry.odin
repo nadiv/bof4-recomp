@@ -991,9 +991,18 @@ picture_shows_void :: proc(faded := false) -> bool {
 	}
 	black, n := 0, 0
 	darkest: u16 = faded ? 31 : 0
-	for y := d.y + 40; y < d.y + d.h - 40; y += 4 {
-		for x := d.x + 16; x < d.x + d.w - 16; x += 4 {
-			p := render.vram_at(x, y)^ & 0x7fff
+	x0, y0 := d.x + 16, d.y + 40
+	if d.w > 32 && d.h > 80 {
+		// A batch still drawn (raster_fly) is waited for only if it draws
+		// here, as the host's conversion of this picture does; vram_at waits
+		// as for a write, for one that reads it too, as the burning forest's
+		// haze (041b) reads the picture on display every frame.
+		render.raster_fly_read(x0, y0, d.w - 32, d.h - 80)
+	}
+	for y := y0; y < d.y + d.h - 40; y += 4 {
+		row := render.vram[(y & (render.VRAM_H - 1)) * render.VRAM_W:]
+		for x := x0; x < d.x + d.w - 16; x += 4 {
+			p := row[x & (render.VRAM_W - 1)] & 0x7fff
 			if low := min(p & 31, p >> 5 & 31, p >> 10); low < darkest {
 				darkest, black = low, 0
 			}

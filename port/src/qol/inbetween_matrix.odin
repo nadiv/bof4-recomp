@@ -21,6 +21,8 @@
 // for (a whole-picture pop of a pixel).
 package qol
 
+import "core:slice"
+
 import cpu "ps:psx/cpu"
 import gte "ps:psx/gte"
 import io "ps:psx/io"
@@ -62,6 +64,8 @@ Matrix_Log :: struct {
 	// More writes than fit; the log can not be matched.
 	overflow: bool,
 	value:    [MAX_MATRIX_WRITES]u32,
+	// Each write's return address and register (log_key with k 0).
+	keys:     [MAX_MATRIX_WRITES]u64,
 	// Open-addressed index: (ra, reg, k) to the k'th such write's position
 	// in value, and (ra, reg, COUNT_KEY) to the number of such writes.
 	slots:    [LOG_SLOTS]Log_Slot,
@@ -198,7 +202,21 @@ log_append :: proc(log: ^Matrix_Log, ra, r, v: u32) {
 	o^ = {key = log_key(ra, r, int(c.value)), value = i32(log.count), stamp = log.stamp}
 	c.value += 1
 	log.value[log.count] = v
+	log.keys[log.count] = log_key(ra, r, 0)
 	log.count += 1
+}
+
+// Whether a pass between the drawings of notes prev and cur blends no matrix:
+// they made the same writes, in the same order, or one overflowed (nothing is
+// blended then).
+@(private)
+matrix_logs_same :: proc(prev, cur: int) -> bool {
+	a, b := &gte_log.logs[prev], &gte_log.logs[cur]
+	if a.overflow || b.overflow {
+		return true
+	}
+	n := a.count
+	return n == b.count && slice.equal(a.keys[:n], b.keys[:n]) && slice.equal(a.value[:n], b.value[:n])
 }
 
 // Number of writes logged with this return address and register.
