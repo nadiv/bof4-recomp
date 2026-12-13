@@ -1,10 +1,10 @@
 // Still pictures a scene lays across the console's columns, continued into a
 // wide picture's margins. One routine of its map's area code builds each, out
 // of sprites and quads behind the draw modes they need. The sunset over the sea
-// (0401), the one that fades into the field (0421) and the painting behind the
-// tower (1018) are mirrored about their own outer edges, so what runs on past
-// an edge is what stands at it. The clouds flown over (047a) repeat every 320
-// columns and are drawn only twice round, so the periods a margin lacks are
+// (0401), the one that fades into the field (0421), the painting behind the
+// tower (1018) and the tint of the water round the cliffs (04aa) are mirrored
+// about their own outer edges, so what runs on past an edge is what stands at
+// it. The clouds flown over (047a) repeat every 320 columns and are drawn only twice round, so the periods a margin lacks are
 // drawn again. The console's columns keep their own pixels: every copy lies
 // outside the picture it continues.
 package qol
@@ -21,6 +21,7 @@ PICTURES := [?]struct {
 	{0x801f0a18, 0x100, 0},
 	{0x801f2ad8, 0x120, 0},
 	{0x801f080c, 0x204, 0},
+	{0x801f080c, 0x1a9, 0},
 	{0x801f3960, 0x179, 320},
 }
 @(private = "file")
@@ -79,7 +80,7 @@ wide_pictures: struct {
 
 @(private)
 wide_pictures_init :: proc() -> bool {
-	hooks := [len(PICTURES)]cpu.Func_Proc{proc() {picture_draw(0)}, proc() {picture_draw(1)}, proc() {picture_draw(2)}, proc() {picture_draw(3)}}
+	hooks := [len(PICTURES)]cpu.Func_Proc{proc() {picture_draw(0)}, proc() {picture_draw(1)}, proc() {picture_draw(2)}, proc() {picture_draw(3)}, proc() {picture_draw(4)}}
 	for p, i in PICTURES {
 		ok: bool
 		wide_pictures.draws[i], ok = cpu.hook_overlay(p.at, SLOT, p.overlay, hooks[i])
