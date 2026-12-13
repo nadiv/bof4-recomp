@@ -32,6 +32,8 @@ up, fix or open up what it already does.
   menu's and the memory card screens' ornamental backdrop is mirrored out to
   fill it, and the circle wipe, the encounter swirl, the world map's edge
   shading and the burst of the dragon's summon in the forest grow with it.
+  A shop's windows are cut at the console's edges, so the ones it parks off
+  screen stay out of the wide picture.
 - Smooth motion: an in-between picture for every repeated frame, so the
   30 fps game shows at 60/120/240 Hz (field and battle redraw the scene with
   blended matrices; other screens blend their prims).

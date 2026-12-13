@@ -347,6 +347,13 @@ console's from the wide buffer's margins, in real frames and passes alike,
 and in a pass takes the rest from it too, so it is no such read. BOF4's
 see-through dragon (map 040d) draws itself with one.
 
+A shop lays its windows out for the console's 320 columns and parks those not
+in use past them. In a shop, the packets the walk meets after the mirrored
+backdrop's quads are cut to those columns (`scene.packet` sets
+`render.packet_console`), so a window sliding in appears from the console's
+edge, as it does there. The town fading out and in around the shop is in the
+same game mode, draws no backdrop, and keeps the whole wide picture.
+
 A frame buffer drawn over itself (ps-recomp `wide_feed`) is carried into the
 margins too, out to the picture's far edge. The encounter swirl is one: each
 step it draws two quads reading the frame buffer (15-bit pages at x 0 and 128)

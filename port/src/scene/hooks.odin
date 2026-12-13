@@ -27,6 +27,7 @@ hooks_init :: proc "contextless" () {
 walk_end :: proc() {
 	portal_walk_end()
 	world_walk_end()
+	shop_backdrop_drawn = false
 }
 
 // A packet the wide picture's window added (the tiles the game's own window
@@ -37,6 +38,17 @@ MARGIN_TAG :: 0xe7
 MARGIN_TAG_GT4 :: 19
 MARGIN_TAG_G4 :: 15
 
+// qol/wide_menu marks its backdrop quads (POLY_FT4) with this, in the half
+// word the GPU ignores after the third corner's texel: they are meant to run
+// into the margins.
+BACKDROP_TAG :: 0x4b42
+BACKDROP_TAG_AT :: 0x1e
+
+@(private = "file")
+GAME_MODE :: 0x80114850 // u16
+@(private = "file")
+MODE_SHOP :: 7
+
 @(private)
 packet :: proc(a: u32) {
 	if portals.n > 0 {
@@ -44,8 +56,31 @@ packet :: proc(a: u32) {
 	}
 	if render.wide_margin() > 0 {
 		render.packet_margin = margin_packet(a)
+		render.packet_console = console_packet(a)
 	}
 }
+
+// A shop lays its windows out for the console's 320 columns and parks those
+// not in use past them, where the console clipped them; the wide picture
+// showed them half out beside the 4:3 picture. So a shop's windows are kept
+// to those columns. They are the packets drawn over its backdrop
+// (BACKDROP_TAG), which the walk meets first: the town fading out and in
+// around the shop is in the same mode, and keeps the whole wide picture.
+@(private = "file")
+console_packet :: proc(a: u32) -> bool {
+	if cpu.r16(GAME_MODE) != MODE_SHOP {
+		return false
+	}
+	if cpu.r8(a + 7) &~ 3 == 0x2c && cpu.r16(a + BACKDROP_TAG_AT) == BACKDROP_TAG {
+		shop_backdrop_drawn = true
+		return false
+	}
+	return shop_backdrop_drawn
+}
+
+// Whether the walk under way has drawn a shop's backdrop.
+@(private = "file")
+shop_backdrop_drawn: bool
 
 // Whether the packet at a is one a wide window's added tile made.
 @(private)
