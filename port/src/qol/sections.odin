@@ -221,10 +221,6 @@ NO_FADE :: 0xff
 // CROSS_HOLD from the request, ENTER_HOLD once the field is set up again,
 // which covers the first frame after it, drawn while the camera settles.
 CROSS_HOLD :: 60
-// The same through a door to another map, which loads from the disc: cut
-// to ENTER_HOLD once the field is set up.
-@(private = "file")
-DOOR_HOLD :: 600
 @(private = "file")
 ENTER_HOLD :: 6
 @(private = "file")
@@ -271,6 +267,7 @@ sections: struct {
 	// The fades a crossing to a neighbour replaced, put back once the field
 	// is set up again.
 	fades:   [2]u32,
+	unfaded: bool,
 	crossing: bool,
 	// The window holds the picture from before a crossing (sections_vblank).
 	held:    bool,
@@ -379,9 +376,9 @@ sections_init :: proc() -> bool {
 
 // A change to a neighbour section of the same map goes without the fades:
 // the section is already on screen, drawn as a neighbour. So does one
-// through a town door showing the room behind it (interiors.odin): the
-// picture from before it is held through the load and fades out over the
-// room.
+// through a town door to a room that is loaded (interiors.odin). A room not
+// loaded yet keeps the game's fade out and back in: held still through the
+// load, the town stood frozen and then cut to the room.
 @(private = "file")
 map_request :: proc() {
 	m, section := cpu.state.r[4] & 0xffff, cpu.state.r[5] & 0xff
@@ -430,11 +427,8 @@ map_request :: proc() {
 	if !near && !door || sections.crossing {
 		return
 	}
-	sections.fades = {cpu.lbu(FADE_IN), cpu.lbu(FADE_OUT)}
 	sections.crossing = true
 	sections.walking = true
-	sections.held = true
-	host.hold_picture = near ? CROSS_HOLD : DOOR_HOLD
 	sections.door = door
 	sections.from_on = false
 	sections.door_ease = false
@@ -445,7 +439,7 @@ map_request :: proc() {
 		sections.pending = true
 	}
 	if .Game in core.trace.active && door {
-		core.tracef(.Game, "sections: door to %04x.%d without fades", m, section)
+		core.tracef(.Game, "sections: door to %04x.%d, loading", m, section)
 	}
 	for nb in sections.list[:sections.n] {
 		if nb.section == section {
@@ -455,8 +449,14 @@ map_request :: proc() {
 			sections.pending = true
 		}
 	}
-	cpu.sb(FADE_IN, NO_FADE)
-	cpu.sb(FADE_OUT, NO_FADE)
+	if near {
+		sections.fades = {cpu.lbu(FADE_IN), cpu.lbu(FADE_OUT)}
+		sections.unfaded = true
+		sections.held = true
+		host.hold_picture = CROSS_HOLD
+		cpu.sb(FADE_IN, NO_FADE)
+		cpu.sb(FADE_OUT, NO_FADE)
+	}
 }
 
 @(private = "file")
@@ -466,10 +466,19 @@ field_enter :: proc() {
 	sections.enter()
 	if sections.crossing {
 		sections.crossing = false
-		cpu.sb(FADE_IN, sections.fades[0])
-		cpu.sb(FADE_OUT, sections.fades[1])
-		host.hold_picture = min(host.hold_picture, ENTER_HOLD)
+		if sections.unfaded {
+			sections.unfaded = false
+			cpu.sb(FADE_IN, sections.fades[0])
+			cpu.sb(FADE_OUT, sections.fades[1])
+			host.hold_picture = min(host.hold_picture, ENTER_HOLD)
+		}
 	}
+}
+
+// A door's load is under way, the game fading out to it.
+@(private)
+door_loading :: proc() -> bool {
+	return sections.crossing && !sections.unfaded
 }
 
 // The held picture fades out over the section it crossed to, which carries

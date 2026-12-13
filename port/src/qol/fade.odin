@@ -65,6 +65,13 @@ screen_fade :: proc() -> f32 {
 	return fade.level
 }
 
+// The last level drawn, however long ago, and the vblanks since: a black
+// screen stays black through a load with no fade drawn.
+@(private)
+fade_last :: proc() -> (level: f32, age: u64) {
+	return fade.level, cpu.vblanks() - fade.at
+}
+
 @(private)
 fade_init :: proc() -> bool {
 	fade.step = hook_game_mode(FADE_STEP, fade_step) or_return
