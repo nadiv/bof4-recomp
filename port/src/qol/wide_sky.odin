@@ -536,7 +536,7 @@ still_sprite :: proc(layer, prim: u32, window, margin: i32) {
 
 // Whether the prim pool has room for `size` bytes more. PRIM_COMMIT drops a
 // primitive that does not fit, but add_copy has written it by then.
-@(private = "file")
+@(private)
 pool_room :: proc(size: u32) -> bool {
 	end := POOL_END + cpu.lbu(FRAME_SIDE) * POOL_BYTES
 	return cpu.lw(SPRITE_PACKETS) + size < end
