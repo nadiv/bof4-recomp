@@ -31,6 +31,12 @@ Minigame :: struct {
 	id:   u32,
 }
 
+@(private = "file")
+FISHING :: Minigame{0x801aa000, 24}
+
+@(private = "file")
+KECAK :: Minigame{0x801aa000, 37}
+
 // Minigame code overlays. Fishing: loaded by the fishing-spot maps (AREAE000
 // etc.), the only code reading the fish records at 0x8011b920. Sandflier hunt:
 // AREAE036 (map 0x0824), whose clock byte 0x801f7c07 is the one the known
@@ -39,9 +45,9 @@ Minigame :: struct {
 // u16 beat table at 0x801eb000.
 @(private = "file")
 MINIGAMES :: [?]Minigame {
-	{0x801aa000, 24},  // fishing
+	FISHING,
 	{0x801f0800, 585}, // Sandflier hunt
-	{0x801aa000, 37},  // Kecak
+	KECAK,
 }
 
 // Set the speed for the current game mode; called every vblank.
@@ -58,6 +64,20 @@ speed_follow_mode :: proc() {
 		speed = config.minigame_speed
 	}
 	host.set_speed(speed)
+}
+
+// Whether a fishing spot's code is loaded: walking its map, its menu and the
+// fishing itself.
+@(private)
+fishing_resident :: proc() -> bool {
+	g := FISHING
+	return cpu.lw(g.slot) == g.id
+}
+
+@(private)
+kecak_resident :: proc() -> bool {
+	g := KECAK
+	return cpu.lw(g.slot) == g.id
 }
 
 @(private)

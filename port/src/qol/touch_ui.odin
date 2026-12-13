@@ -10,9 +10,11 @@
 // title, the card's slots and menus take taps on what they show
 // (mouse_menus.odin) and drags that step the cursor; a movie, a splash or a
 // talk takes a tap anywhere, and a talk has a button held to hurry it. A
-// battle's buttons show while the party chooses. Where the port cannot tell,
-// and in the minigames, which are played on the pad, the pad shows ([window]
-// classic_pad always).
+// battle's buttons show while the party chooses. A fishing spot has the stick,
+// a button to cast and the game's menu and help to walk it, and once the rod
+// is out the stick aims and works the lure beside cast, or reel. The other
+// minigames have their own buttons while their code runs (minigames.odin).
+// Where the port cannot tell, the pad shows ([window] classic_pad always).
 //
 // The buttons are named for the game's actions and hold whatever the chosen
 // controller layout gives each (action_mask).
@@ -45,6 +47,16 @@ Touch_Screen :: enum u8 {
 	Choice,
 	Battle,
 	Map,        // the large map
+	Spot,       // walking a fishing spot
+	Fishing,    // the rod out: aiming, casting, the lure in the water
+	Crane,      // the minigames (minigames.odin), while they are played
+	Sailing,
+	Ride,
+	Race,
+	Gondola,
+	Trap,
+	Chase,
+	Kecak,
 }
 
 @(private)
@@ -84,6 +96,16 @@ MODE_CAMP :: 3
 MODE_BATTLE :: 5
 @(private = "file")
 MODE_SHOP :: 7
+@(private = "file")
+MODE_FISHING_MENU :: 9
+// Fishing (overlay 024): the leader's state while the rod is out, and the
+// lure's, a byte: 1 in hand, 3 thrown, 6 in the water, 7 with a fish on.
+@(private = "file")
+STATE_ROD_OUT :: 15
+@(private = "file")
+FISH_LURE :: 0x801192d0
+@(private = "file")
+LURE_OUT :: 3
 
 // The title's overlay (DEMO) in SLOT_ENGINE, and where it stands: u16 phase
 // and step, the step's own part, and the title menu's cursor (0 new game, 1
@@ -273,7 +295,7 @@ touch_ui_vblank :: proc() {
 		// A thumb resting from the last screen must not act on a talk, a
 		// choice, a battle or a scene.
 		#partial switch ui.shown {
-		case .Talk, .Choice, .Battle, .Movie, .Splash:
+		case .Talk, .Choice, .Battle, .Movie, .Splash, .Fishing, .Crane, .Sailing, .Ride, .Race, .Gondola, .Trap, .Chase, .Kecak:
 			host.touch_flush()
 		}
 		if .Game in core.trace.active {
@@ -322,12 +344,46 @@ screen_now :: proc() -> Touch_Screen {
 	if mdec.movie_playing() {
 		return .Movie
 	}
-	if minigame_resident() {
+	// A minigame's own controls, but for its boxes and lists.
+	playing := minigame_playing()
+	if playing != .None && !dialogue_up() && !menu_bar_up() {
+		switch playing {
+		case .None, .Blocks: // the field's controls, with its own beside them
+		case .Gondola:
+			return .Gondola
+		case .Trap:
+			return .Trap
+		case .Chase:
+			return .Chase
+		case .Kecak:
+			return .Kecak
+		case .Crane:
+			return .Crane
+		case .Sailing:
+			return .Sailing
+		case .Ride:
+			return .Ride
+		case .Race:
+			return .Race
+		}
+	}
+	fishing := fishing_here()
+	// The games house's other screens.
+	if kecak_resident() {
 		return .Pad
 	}
 	mode := cpu.lhu(GAME_MODE)
 	engine := cpu.lw(SLOT_ENGINE)
 	field := engine == FLD_MAIN_ID
+	// A fishing spot's own screens; its help boxes are any field's.
+	if fishing {
+		if mode == MODE_FISHING_MENU {
+			return .Choice
+		}
+		if field && mode == GAME_MODE_FIELD && cpu.lbu(leader_obj() + OBJ_STATE) == STATE_ROD_OUT {
+			return .Fishing
+		}
+	}
 	if mode == MODE_BATTLE {
 		return .Battle
 	}
@@ -364,7 +420,7 @@ screen_now :: proc() -> Touch_Screen {
 		return .Menu
 	}
 	if player_control() {
-		return .Field
+		return fishing_walking() ? .Spot : .Field
 	}
 	bars := menu_bar_up()
 	if on_world_map() {
@@ -656,6 +712,10 @@ layout_of :: proc(screen: Touch_Screen) -> Maybe(host.Touch_Layout) {
 	case .Field:
 		l.move = .Stick
 		act_on(&l)
+		if minigame_playing() == .Blocks {
+			round(&l, .Bottom_Right, {0.14, 0.48}, 0.085, host.PAD_CIRCLE, "PUSH", .Up)
+			round(&l, .Bottom_Right, {0.36, 0.42}, 0.075, host.PAD_CROSS, "PULL", .Down)
+		}
 		round(&l, .Bottom_Right, {0.46, 0.13}, 0.085, button_of(.Action), "SKILL", icon = .Special)
 		round(&l, .Top_Right, {0.13, 0.17}, 0.075, menu_button(), "MENU", icon = .Item)
 		// Rank changes the walking order: who leads.
@@ -668,6 +728,66 @@ layout_of :: proc(screen: Touch_Screen) -> Maybe(host.Touch_Layout) {
 			// Select brings the minimap back (minimap.odin).
 			round(&l, .Top_Left, {0.13, 0.13}, 0.075, host.PAD_SELECT, "MAP", .Search)
 		}
+	case .Spot:
+		l.move = .Stick
+		// Cast shows where the game lights its own, unless there is someone
+		// or something to act on.
+		if interaction() != .None {
+			act_on(&l)
+		} else if fishing_castable() {
+			round(&l, .Bottom_Right, {0.2, 0.22}, 0.12, button_of(.Confirm), "CAST", .Check)
+		}
+		round(&l, .Top_Right, {0.13, 0.17}, 0.075, menu_button(), "MENU", icon = .Item)
+		round(&l, .Top_Right, {0.31, 0.17}, 0.065, host.PAD_SELECT, "HELP", .Search)
+		if config.field_minimap {
+			host.touch_add(&l, {action = u8(Touch_Act.Map_Open), anchor = .Inset})
+		}
+	case .Crane:
+		l.move = .Stick
+		round(&l, .Bottom_Right, {0.2, 0.22}, 0.12, host.PAD_CIRCLE, "HOOK", .Down)
+	case .Sailing:
+		// The game's own box names these: Row, Sail and Explore (Anchor
+		// by a port).
+		l.move = .Stick
+		round(&l, .Bottom_Right, {0.2, 0.22}, 0.12, host.PAD_CROSS, "SAIL", .Up)
+		round(&l, .Bottom_Right, {0.46, 0.13}, 0.085, host.PAD_CIRCLE, "ROW", .Fast)
+		round(&l, .Bottom_Right, {0.14, 0.48}, 0.08, host.PAD_TRIANGLE, "LAND", .Search)
+	case .Ride:
+		// The stick goes forward and steers; the game's menu button is
+		// the field's (camp_menu.odin turns it into the game's own).
+		l.move = .Stick
+		round(&l, .Top_Right, {0.13, 0.17}, 0.075, menu_button(), "MENU", icon = .Item)
+	case .Race:
+		l.move = .Stick
+		round(&l, .Bottom_Right, {0.2, 0.22}, 0.12, host.PAD_CIRCLE, "GO", .Fast)
+		// Above: the race's clock stands left of the big button.
+		round(&l, .Bottom_Right, {0.14, 0.48}, 0.085, host.PAD_CROSS, "BRAKE", .Close)
+	case .Gondola:
+		round(&l, .Bottom_Right, {0.2, 0.22}, 0.12, button_of(.Confirm), "GO", .Fast)
+		round(&l, .Bottom_Right, {0.46, 0.13}, 0.085, button_of(.Cancel), "JUMP", .Up)
+	case .Trap:
+		// Shaken loose with the directions: a cross is quicker than a stick.
+		l.move = .Cross
+	case .Chase:
+		l.move = .Stick
+		round(&l, .Bottom_Right, {0.2, 0.22}, 0.12, host.PAD_CIRCLE, "RUN", .Fast)
+	case .Kecak:
+		l.move = .Stick
+		round(&l, .Bottom_Right, {0.2, 0.22}, 0.12, button_of(.Confirm), "BEAT", .Check)
+		round(&l, .Bottom_Right, {0.46, 0.13}, 0.085, button_of(.Cancel), "BACK", .Back)
+		round(&l, .Top_Right, {0.13, 0.17}, 0.075, host.PAD_START, "PAUSE", .None)
+		round(&l, .Top_Left, {0.13, 0.13}, 0.075, host.PAD_SELECT, "HELP", .Search)
+	case .Fishing:
+		// The stick is the game's directions: aim, move the lure, pull down
+		// to raise the rod. Confirm casts and reels; cancel takes the lure
+		// back, or puts the rod away.
+		l.move = .Stick
+		out := cpu.lbu(FISH_LURE) >= LURE_OUT
+		round(&l, .Bottom_Right, {0.2, 0.22}, 0.12, button_of(.Confirm), out ? "REEL" : "CAST", .Check)
+		// Above, not beside: the depth meter stands left of the big button.
+		round(&l, .Bottom_Right, {0.14, 0.48}, 0.08, button_of(.Cancel), "BACK", .Back)
+		round(&l, .Top_Left, {0.13, 0.13}, 0.075, button_of(.Turn_L), "TURN", .Left)
+		round(&l, .Top_Right, {0.13, 0.13}, 0.075, button_of(.Turn_R), "TURN", .Right)
 	case .World:
 		l.move = .Stick
 		act_on(&l)

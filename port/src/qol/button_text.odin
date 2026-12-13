@@ -138,6 +138,16 @@ Copy :: struct {
 	name_end: int,
 }
 
+// The vblank a message box was last drawn on.
+@(private = "file")
+box_drawn: u64
+
+// A message box is on screen.
+@(private)
+dialogue_up :: proc() -> bool {
+	return box_drawn != 0 && cpu.vblanks() - box_drawn <= 4
+}
+
 @(private)
 button_text_init :: proc() -> bool {
 	text, text_ok := cpu.hook(TEXT_DRAW, text_draw)
@@ -184,6 +194,7 @@ text_draw :: proc() {
 
 @(private = "file")
 dialogue_draw :: proc() {
+	box_drawn = cpu.vblanks()
 	c := &cpu.state
 	box := cpu.lw(TEXT_BOX)
 	src := cpu.lw(box + BOX_TEXT)
