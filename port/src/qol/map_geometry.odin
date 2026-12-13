@@ -972,6 +972,10 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // It takes only packets the game's drawing leaves spare (floor_share).
 @(private = "file")
 FLOOR_ENDS_MAP :: 0x0414 // the canyon
+// The map of the scene being drawn, as of its set-up. A change names the next
+// map in MAP_ID while this one is still on the screen, on its way out.
+@(private)
+floor_scene: u32
 @(private = "file")
 FLOOR_SPAN :: 64 // cells across the grid, centred on the window
 @(private = "file")
@@ -1285,7 +1289,7 @@ floor_continue :: proc(c: ^Floor_Cell, gx, gz: i32, round: u8, f: [2]i32) -> boo
 
 @(private = "file")
 floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
-	if !w.grown || runs <= 0 || !w.open && picture_shows_void(faded = true) || wide_sky_still() || cpu.lhu(MAP_ID) == FLOOR_ENDS_MAP {
+	if !w.grown || runs <= 0 || !w.open && picture_shows_void(faded = true) || wide_sky_still() || floor_scene == FLOOR_ENDS_MAP {
 		return
 	}
 	// The grid's cells the runs fill, and the box round them.

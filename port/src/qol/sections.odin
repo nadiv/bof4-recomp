@@ -461,6 +461,8 @@ map_request :: proc() {
 
 @(private = "file")
 field_enter :: proc() {
+	// Before the set-up: it draws the fade in before it returns.
+	floor_scene = cpu.lhu(MAP_ID)
 	sections.enter()
 	if sections.crossing {
 		sections.crossing = false
