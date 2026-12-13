@@ -100,9 +100,9 @@ SC_FOG_SHIFT :: 0xb0 // s8
 SC_FOG :: 0xb6 // u8, fog on; low 2 bits are the fog's blend mode
 @(private = "file")
 SC_FOGGED :: 0xb7 // u8, the last quad past the backface test is partly fogged
-@(private = "file")
+@(private)
 SC_UV_BASE_U :: 0xbc // u8[4], the far texel corner per tile UV slot
-@(private = "file")
+@(private)
 SC_UV_BASE_V :: 0xc0 // u8[4]
 @(private = "file")
 SC_REFS :: 0xe8 // u32, the layer's polygon refs
@@ -116,7 +116,7 @@ SC_TILE_Z :: 0x44 // u16
 SC_TILE :: 0xf8 // u32, tile being drawn
 @(private = "file")
 SC_POLY :: 0xfc // u32, polygon being drawn
-@(private = "file")
+@(private)
 SC_TEXTURE :: 0x114 // per texture slot: u16 CLUT, u16 texture page
 // MODELS_DRAW's own words. The fixed view's sight test is set per view: a
 // centre, a manhattan radius (`reach`), a side limit, and a mode (bit 0: the
@@ -133,7 +133,7 @@ SC_SIGHT_Z :: 0x86 // u16
 SC_REACH :: 0x88 // s16
 @(private = "file")
 SC_SIDE :: 0x8a // s16
-@(private = "file")
+@(private)
 SC_LAYER :: 0x8c // u8, layer MODELS_DRAW draws
 @(private = "file")
 SC_SIGHT_MODE :: 0x8d // u8
@@ -577,6 +577,8 @@ Quad_Draw :: struct {
 	// quad_draw's report: the quad passed the screen tests but both its
 	// triangles face away from the lens.
 	turned:      bool,
+	// The corner colours shade into the void (map_edges.odin).
+	edges:       bool,
 }
 
 // The drawing state as the scratchpad holds it.
@@ -596,6 +598,7 @@ quad_draw_begin :: proc() -> (d: Quad_Draw) {
 		fog_shift   = u32(sc[SC_FOG_SHIFT]) & 31,
 		unculled    = cpu.host_camera,
 		fogged      = sc[SC_FOGGED],
+		edges       = edges_begin(),
 	}
 	d.fog_base = i32(sc_u32(SC_FOG_BASE)) - (4096 >> (u32(i8(sc[SC_FOG_SHIFT])) & 31))
 	for o, i in SC_COLOR_TAIL {
@@ -1773,6 +1776,9 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 		cpu.state.cycles += d.colour_cost
 	}
 
+	if d.edges {
+		edges_shade(d.v, &d.rgb)
+	}
 	p := d.packet
 	spend(q.packet[0][0], q.packet[0][1])
 	cpu.w8(p + 3, 12)
@@ -1963,7 +1969,7 @@ block_entry :: proc(at, count_at, table, i: u32) -> u32 {
 }
 
 // (a, c) turned `turn` quarter turns, as the models' corners turn.
-@(private = "file")
+@(private)
 quarter_turn :: #force_inline proc(turn: u8, a, c: i32) -> [2]i32 {
 	switch turn & 3 {
 	case 0:
