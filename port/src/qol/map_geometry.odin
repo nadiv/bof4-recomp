@@ -955,13 +955,16 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // A cell too near the lens is not drawn: a quad with a corner behind the lens
 // cannot be projected.
 //
-// A room is an island of tiles in a void the game leaves black on purpose
-// (the cave Ryu and Nina camp in, 0414.3; rooms 040f, 0402), and copies of
-// its edge tiles stood in the margins beside a picture that shows that void.
-// So outside a scene open to the sky the floor goes on only while the
-// picture on display is less than a quarter pure black (picture_shows_void):
-// a room's is 40 to 80 percent, the crater's and the outdoor maps' none but
-// in a fade.
+// Outside a scene open to the sky the floor goes on only on the maps whose
+// ground plainly runs on past its edge (floor_runs_on): the crater, the sea,
+// the woods and the forest flown over. Every map section was drawn with and
+// without the copies, and everywhere else they were loose floor standing
+// beside the map: beside rooms at angles where the 4:3 picture showed less of
+// its black void than usual (Sarai's houses), on the roofs and clouds round
+// towers, over the canyon's white void.
+//
+// On those maps too it goes on only while the picture on display is less than
+// a quarter pure black (picture_shows_void), as it is but in a fade.
 //
 // Nor does it go on under a still sky (wide_sky_still): the margins have the
 // scene's own backdrop there, and as the camera climbed the night canyon's
@@ -969,22 +972,28 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // planks across the sky. The dragon's summon over the forest is such a sky
 // too: the floor stood in it as dark blocks.
 //
-// Nor on the canyon (0414): its ground ends at cliffs, over a void the 4:3
-// picture shows as it is, white. The copies stood in that void as loose
-// diamonds, strips and flat slabs in the margins, never as ground.
-//
 // It takes only packets the game's drawing leaves spare (floor_share).
 //
 // A copy must be behind everything, and its layer's tiles are not all there
 // is: linked there and then it was drawn over the far tiles of the layers
 // after it (Sarai has three), as flat stone patches in the margins on its
 // sand. So its packets are linked in once the whole scene is drawn.
-@(private = "file")
-FLOOR_ENDS_MAP :: 0x0414 // the canyon
 // The map of the scene being drawn, as of its set-up. A change names the next
 // map in MAP_ID while this one is still on the screen, on its way out.
 @(private)
 floor_scene: u32
+
+@(private = "file")
+floor_runs_on :: proc(scene: u32) -> bool {
+	switch scene {
+	case 0x040d, // the crater, before its sky is drawn
+	     0x0413, 0x0826, // woods
+	     0x047a, // the forest flown over
+	     0x0484, 0x0485: // sea
+		return true
+	}
+	return false
+}
 @(private = "file")
 FLOOR_SPAN :: 64 // cells across the grid, centred on the window
 @(private = "file")
@@ -1337,7 +1346,10 @@ floor_link :: proc(mark: int) {
 
 @(private = "file")
 floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
-	if !w.grown || runs <= 0 || !w.open && picture_shows_void(faded = true) || wide_sky_still() || floor_scene == FLOOR_ENDS_MAP {
+	if !w.grown || runs <= 0 || wide_sky_still() {
+		return
+	}
+	if !w.open && (!floor_runs_on(floor_scene) || picture_shows_void(faded = true)) {
 		return
 	}
 	// The grid's cells the runs fill, and the box round them.
