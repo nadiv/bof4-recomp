@@ -1,4 +1,5 @@
-// Saving: the camp menu's Save anywhere, and autosave.
+// Saving: the camp menu's Save anywhere, autosave, and loading what they
+// save in a camp.
 //
 // Save anywhere. The camp menu (SGAMEN.EMI, slot 0x801aa000) enables its
 // Save command only where AREA_KIND(map) returns 1, which FLD_MAIN answers for
@@ -25,6 +26,13 @@
 // SAVE_BUILD reads it from VRAM, where only the save screen uploads it, so the
 // header gets the save number's icon from SAVE_ICONS (extracted from the disc
 // by `bof4tools emi-extract`) instead.
+//
+// Loading into a camp. A camp has Ryu alone in the party, the others stood
+// about as the camp's own people, and keeps the whole party aside. The menu
+// puts the whole party back while it is open, so a save made from it holds
+// them all; the game saves in no camp, so loading does not cut them again,
+// and each of the others stood there twice. The party is cut as the save is
+// loaded. An autosave holds Ryu alone already.
 package qol
 
 import "core:fmt"
@@ -52,6 +60,23 @@ LEADER_OBJ :: 0x80116fb0 // the controlled object, as SAVE_BUILD reads it
 OBJ_STATE :: 0x4 // u8
 @(private = "file")
 STATE_PLAYER_CONTROL :: 1
+
+// The title's load of a save: a0 + 2 is LOAD_OK once it has passed its
+// checksum and its game region is copied in.
+@(private = "file")
+LOAD_APPLY :: 0x801b00a4
+@(private = "file")
+LOAD_OVERLAY :: 0x16
+@(private = "file")
+LOAD_OK :: 2
+// Where a save resumes, u16 map.
+@(private = "file")
+RESUME_MAP :: 0x8011b7c2
+// u8 per slot: the whole party, while a camp has Ryu alone in PARTY_SLOTS.
+@(private = "file")
+PARTY_KEPT :: 0x8011b6ae
+@(private = "file")
+RYU :: 0 // character record
 
 // Vblanks of continuous player control before an autosave, so a map entered
 // in passing (a door straight into a cutscene) is not saved mid-fade.
@@ -89,6 +114,7 @@ ICON_SIZE :: 0x80
 save: struct {
 	map_kind:   cpu.Func_Proc,
 	field:      cpu.Func_Proc,
+	load_apply: cpu.Func_Proc,
 	// Map of the last autosave, and the map and vblank where the current
 	// stretch of player control began.
 	saved_map:  u32,
@@ -114,7 +140,40 @@ save_init :: proc() -> bool {
 	save.saved_map = NO_MAP
 	save.control_on = NO_MAP
 	save.field = hook_game_mode(MODE_FIELD, field_tick) or_return
+	original, ok := cpu.hook_overlay(LOAD_APPLY, SLOT_MENU, LOAD_OVERLAY, load_apply)
+	if !ok {
+		fmt.eprintf("qol: load function %08x not found\n", LOAD_APPLY)
+		return false
+	}
+	save.load_apply = original
 	return true
+}
+
+@(private = "file")
+load_apply :: proc() {
+	record := cpu.state.r[4]
+	save.load_apply()
+	alone := cpu.lbu(PARTY_SLOTS) == RYU && cpu.lbu(PARTY_SLOTS + 1) == EMPTY_SLOT
+	if cpu.lbu(record + 2) != LOAD_OK || !camp_map(cpu.lhu(RESUME_MAP)) || alone {
+		return
+	}
+	for i in u32(0) ..< PARTY_SLOT_COUNT {
+		cpu.sb(PARTY_KEPT + i, u32(cpu.lbu(PARTY_SLOTS + i)))
+		cpu.sb(PARTY_SLOTS + i, i == 0 ? RYU : EMPTY_SLOT)
+	}
+	if .Game in core.trace.active {
+		core.tracef(.Game, "save: camp save loaded with the party whole, cut to Ryu")
+	}
+}
+
+// The maps the game counts as camps (FLD 0x801e2e04): two, and the tent.
+@(private = "file")
+camp_map :: proc(m: u32) -> bool {
+	switch m {
+	case 0x101a, 0x102e, 0x021e:
+		return true
+	}
+	return false
 }
 
 @(private = "file")
