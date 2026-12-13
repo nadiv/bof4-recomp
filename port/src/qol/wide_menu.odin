@@ -10,6 +10,8 @@ import "core:fmt"
 
 import cpu "ps:psx/cpu"
 
+import "../scene"
+
 // (entry, uv, shift): build and commit one of the backdrop's quads.
 @(private = "file")
 QUAD_BUILDS := [5]struct {
@@ -63,6 +65,9 @@ quad_build :: proc(which: int) {
 	if margin == 0 || cpu.lw(SPRITE_PACKETS) == prim {
 		return // not wide, or the pool is full and the game dropped it
 	}
+	// The quad and its copies (mirror takes the whole packet) may run into
+	// the margins, where a shop keeps the rest to the console's columns.
+	cpu.sh(prim + scene.BACKDROP_TAG_AT, scene.BACKDROP_TAG)
 	left, right := corner_x(prim, 0), corner_x(prim, 1)
 	// A mirrored copy samples a texel the other side of each edge, as the
 	// game's own mirrored quads do.

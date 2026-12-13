@@ -709,18 +709,23 @@ party_size :: proc() -> (n: int) {
 
 // The buttons a menu reads beyond confirm and cancel: the face buttons the
 // layout leaves sort and look, Select explains. The shoulders have none: the
-// game's menus never read L1 or R1.
+// game's menus never read L1 or R1. A shop reads only Select, so it shows
+// just HELP: a SORT or VIEW button there would do nothing.
 @(private = "file")
 menu_buttons :: proc(l: ^host.Touch_Layout) {
 	l.swipe = true
 	ok_back(l)
 	taken := button_of(.Confirm) | button_of(.Cancel)
+	shop := cpu.lhu(GAME_MODE) == MODE_SHOP
 	n := 0
 	for b in ([]struct {
 			bit:   u16,
 			label: string,
 			glyph: host.Touch_Glyph,
 		}{{host.PAD_SQUARE, "SORT", .Sort}, {host.PAD_CIRCLE, "VIEW", .Eye}, {host.PAD_TRIANGLE, "ALT", .None}, {host.PAD_CROSS, "ALT", .None}, {host.PAD_SELECT, "HELP", .Search}}) {
+		if shop && b.bit != host.PAD_SELECT {
+			continue
+		}
 		if b.bit & taken == 0 {
 			// Two abreast, to stay clear of OK below.
 			round(l, .Top_Right, {n % 2 == 0 ? 0.31 : 0.12, 0.13 + 0.17 * f32(n / 2)}, 0.065, b.bit, b.label, b.glyph)
