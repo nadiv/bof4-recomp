@@ -98,13 +98,14 @@ minimap: struct {
 }
 
 // host.pad_hook's part, for Select on the field: a press while the player has
-// control toggles the map, and the game does not see Select there.
+// control toggles the map, and the game does not see Select there. At a
+// fishing spot Select is the game's Help, and passes.
 @(private)
 minimap_buttons :: proc(held: u16) -> u16 {
 	pressed := held & host.PAD_SELECT != 0
 	down := pressed && !minimap.select_held
 	minimap.select_held = pressed
-	if !player_control() {
+	if !player_control() || fishing_walking() {
 		return held
 	}
 	if down {

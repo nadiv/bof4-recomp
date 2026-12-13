@@ -165,7 +165,16 @@ and only those the moment takes, in place of a pad:
 - **Battle**: tap a command; BACK, INFO (about the enemy), MORE (holds the
   second page open, for Charge and Escape) and COMBO. The buttons leave
   while a round plays, where a tap still answers a timed hit.
-- **Minigames** show the PS1 pad, as their prompts name its buttons.
+- **Fishing**: the stick walks the spot; CAST where the game's fishing mark
+  lights, MENU for rod and lure, HELP. With the rod out, the stick aims and
+  moves the lure (down raises the rod), CAST or REEL, BACK, and TURN for the
+  camera.
+- **Other minigames** have their own buttons while they are played: the
+  Sandflier race (GO, BRAKE) and ride (MENU), sailing (SAIL, ROW, LAND), the
+  crane (HOOK), the gondola (GO, JUMP), the cube puzzle (PUSH, PULL beside
+  the walking controls), the rooftop run (RUN), a trapped foot (a d-pad) and
+  Kecak (BEAT, BACK, PAUSE, HELP). The flywheel, the mast fight and catching
+  the thief have none of their own yet; "Classic pad" below covers them.
 
 Setting > Screen has the buttons' opacity, an FPS counter (top right) and
 "Classic pad", which brings the PS1 pad back everywhere.

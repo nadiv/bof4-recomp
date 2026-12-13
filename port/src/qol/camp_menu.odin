@@ -601,6 +601,10 @@ side_window :: proc(y: int) -> bool {
 // button itself shows the quest objective.
 @(private = "file")
 start_as_square :: proc(held: u16) -> u16 {
+	// Kecak's Start pauses it and its Select explains.
+	if minigame_playing() == .Kecak {
+		return held
+	}
 	if cpu.lw(SLOT_ENGINE) != FLD_MAIN_ID {
 		return combo_menu_buttons(held)
 	}

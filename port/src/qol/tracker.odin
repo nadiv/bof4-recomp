@@ -118,7 +118,8 @@ tracker_vblank :: proc() {
 // menu instead). A press while the player has control opens the objective
 // box; while it is up the game sees no buttons, and Confirm, Cancel or Menu
 // closes it. The game sees nothing more until every button is released, so
-// the closing press does not reach it too. Returns the buttons for the game.
+// the closing press does not reach it too. At a fishing spot the button is
+// the game's fishing menu, and passes. Returns the buttons for the game.
 @(private)
 tracker_buttons :: proc(held, menu: u16) -> u16 {
 	down := held &~ tracker.last
@@ -136,7 +137,7 @@ tracker_buttons :: proc(held, menu: u16) -> u16 {
 		}
 		return 0
 	}
-	if !in_field {
+	if !in_field || fishing_walking() {
 		return held
 	}
 	if down & menu != 0 && cpu.lbu(leader_obj() + OBJ_STATE) == STATE_PLAYER_CONTROL {
