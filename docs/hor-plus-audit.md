@@ -85,7 +85,9 @@ copies a map's edge tiles rather than continuing the scene
 ([#123](https://github.com/nadiv/bof4-recomp/issues/123)); the 4:3 picture is
 untouched. `void_sky` is the black the forests had before they were added to
 the sky list ([#124](https://github.com/nadiv/bof4-recomp/issues/124)). Caves,
-mines and rooms that are black islands are not defects and carry no tag.
+mines and rooms that are black islands are not defects and carry no tag. `04aa.0`'s `edge_cut` was not the floor: the water's tint
+ended with the console's columns, and is now continued as a still picture
+([#153](https://github.com/nadiv/bof4-recomp/issues/153)).
 
 ### Sections the sweep could not judge
 
