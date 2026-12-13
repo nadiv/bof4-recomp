@@ -252,6 +252,7 @@ row_draw :: proc(which: int) {
 
 @(private = "file")
 sky_commit :: proc() {
+	wide_pictures_commit()
 	if !wide_sky.drawing {
 		wide_sky.commit()
 		return

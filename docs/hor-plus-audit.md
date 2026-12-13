@@ -77,7 +77,9 @@ means not flagged, not checked clean.
 
 The first three tags are the scenes that are not Hor+: the picture is a
 prerendered full screen and the port does not extend it
-([#122](https://github.com/nadiv/bof4-recomp/issues/122)). `seam`, `floor_tile`
+([#122](https://github.com/nadiv/bof4-recomp/issues/122)); they have since been
+continued into the margins ([graphics notes](graphics.md), still pictures), and
+the table above is as the audit found them. `seam`, `floor_tile`
 and `edge_cut` are the floor continuation (`floor_extend`) showing where it
 copies a map's edge tiles rather than continuing the scene
 ([#123](https://github.com/nadiv/bof4-recomp/issues/123)); the 4:3 picture is
