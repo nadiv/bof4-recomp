@@ -193,11 +193,24 @@ OPTION_MAX :: 28
 // gaps inside a talk or between a menu's windows do not flicker.
 @(private = "file")
 SETTLE :: 10
+// Vblanks the buttons take to come back after a black screen; how far a
+// screen fade is to count as black; and the vblanks without a fade drawn
+// after which a screen last faded black is taken as cut to.
+@(private = "file")
+VEIL_VBLANKS :: 12
+@(private = "file")
+BLACK :: 0.95
+@(private = "file")
+BLACK_MAX :: 120
 
 @(private = "file")
 ui: struct {
 	seen, shown:  Touch_Screen,
 	since:        u64,
+	// The screen has gone black and the next one does not stand yet; and
+	// how solid the buttons are, 0 to 1, of the Pad alpha set.
+	black:        bool,
+	solid:        f32,
 	icons:        bool, // loaded
 	titled:       bool, // the title menu has shown since the title began
 	hurrying:     bool, // the Hurry button is held
@@ -251,6 +264,7 @@ touch_ui_vblank :: proc() {
 		hurry(false)
 		ui.more = false
 		ui.shown = .Pad
+		host.pad_opacity = f32(config.window_pad_opacity)
 		host.touch_layout_set(nil)
 		return
 	}
@@ -309,7 +323,33 @@ touch_ui_vblank :: proc() {
 	}
 	hurry(ui.shown == .Talk && host.touch_holds_action(u8(Touch_Act.Hurry)))
 	hold_more()
+	fade_buttons()
 	host.touch_layout_set(layout_of(ui.shown))
+}
+
+// The buttons go with the picture: out with the game's fade, not drawn over
+// the black of a load, and back once the game fades in and the next screen's
+// are in place. A box of text on a black screen keeps them.
+@(private = "file")
+fade_buttons :: proc() {
+	fade := screen_fade()
+	level, age := fade_last()
+	switch {
+	case dialogue_up():
+		fade, ui.black = 0, false
+	case fade >= BLACK:
+		ui.black = true
+	case !loading() && ui.seen == ui.shown && (level < BLACK || age > BLACK_MAX):
+		ui.black = false
+	}
+	ui.solid = ui.black ? 0 : min(ui.solid + 1.0 / VEIL_VBLANKS, 1)
+	host.pad_opacity = f32(config.window_pad_opacity) * ui.solid * (1 - fade)
+}
+
+@(private = "file")
+loading :: proc() -> bool {
+	mode := cpu.lhu(GAME_MODE)
+	return mode == MODE_LOADING || cpu.lw(SLOT_ENGINE) == FLD_MAIN_ID && mode == MODE_NONE
 }
 
 // Run emulated time unpaced, the sound off, while `on`; the host's flag is
@@ -387,7 +427,7 @@ screen_now :: proc() -> Touch_Screen {
 	if mode == MODE_BATTLE {
 		return .Battle
 	}
-	if mode == MODE_LOADING || field && mode == MODE_NONE {
+	if loading() {
 		// As it was: a load is a moment between two screens.
 		return ui.seen == .Map ? .Field : ui.seen
 	}

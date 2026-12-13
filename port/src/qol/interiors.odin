@@ -581,8 +581,9 @@ world_note :: proc() {
 		// through leaves it as it was a frame before: the room's cover draws
 		// its people where they stood, and the way back goes on from there.
 		// The world stays ready: its own passes run only from other worlds.
+		// Not through a load's fade out: the party is half gone by then.
 		w := world_slot(key)
-		if interiors.renote && interiors.noting == nil && !io.preload_child && w.key == key && w.ready {
+		if interiors.renote && !door_loading() && interiors.noting == nil && !io.preload_child && w.key == key && w.ready {
 			world_take(w, key)
 			interiors.noting = w
 		}
