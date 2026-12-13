@@ -364,6 +364,7 @@ map_geometry: struct {
 	models_draw: cpu.Func_Proc,
 	frame_start: cpu.Func_Proc,
 	objects_draw: cpu.Func_Proc,
+	scene_draw: cpu.Func_Proc,
 	check:      bool, // BOF4_MAPCHECK: run both drawings and compare
 	charge:     bool, // BOF4_MAPCHECK: native passes charge the game's cycles
 	checked:    int,
@@ -379,6 +380,7 @@ map_geometry_init :: proc() -> bool {
 	map_geometry.models_draw = cpu.hook(MODELS_DRAW, map_models_draw) or_return
 	map_geometry.frame_start = cpu.hook(MODELS_LIST_DRAW, map_frame_start) or_return
 	map_geometry.objects_draw = cpu.hook(MODEL_OBJECTS_DRAW, map_objects_draw) or_return
+	map_geometry.scene_draw = cpu.hook(SCENE_DRAW, map_scene_draw) or_return
 	map_geometry.check = os.get_env("BOF4_MAPCHECK", context.temp_allocator) != ""
 	map_geometry.charge = map_geometry.check
 	floors.dump_dir = os.get_env("BOF4_FLOORDUMP", context.allocator)
@@ -570,6 +572,8 @@ Quad_Draw :: struct {
 	// Tile_Window) it is drawn on the picture too, still behind everything.
 	open:        bool,
 	added:       bool,
+	// A floor copy (floor_extend): linked after the whole scene (floor_link).
+	floor:       bool,
 	// quad_draw's report: the quad passed the screen tests but both its
 	// triangles face away from the lens.
 	turned:      bool,
@@ -970,6 +974,11 @@ ground_quad :: proc(d: ^Quad_Draw, t: ^Map_Tile, x, z: u16) {
 // diamonds, strips and flat slabs in the margins, never as ground.
 //
 // It takes only packets the game's drawing leaves spare (floor_share).
+//
+// A copy must be behind everything, and its layer's tiles are not all there
+// is: linked there and then it was drawn over the far tiles of the layers
+// after it (Sarai has three), as flat stone patches in the margins on its
+// sand. So its packets are linked in once the whole scene is drawn.
 @(private = "file")
 FLOOR_ENDS_MAP :: 0x0414 // the canyon
 // The map of the scene being drawn, as of its set-up. A change names the next
@@ -1294,6 +1303,38 @@ floor_continue :: proc(c: ^Floor_Cell, gx, gz: i32, round: u8, f: [2]i32) -> boo
 	return false
 }
 
+// The floor copies waiting for the scene to be drawn (floor_link).
+@(private = "file")
+Floor_Link :: struct {
+	slot, quad, fog: u32, // the ordering table slot; fog is 0 without
+}
+@(private = "file")
+floor_links: [2048]Floor_Link
+@(private = "file")
+floor_linked: int
+
+@(private = "file")
+map_scene_draw :: proc() {
+	mark := floor_linked
+	map_geometry.scene_draw()
+	floor_link(mark)
+}
+
+// Link the floor copies made since `mark` at the head of their slots, to be
+// drawn before all else there, in the order they were made, which keeps the
+// order they had among themselves. A copy's fog stays right over it.
+@(private = "file")
+floor_link :: proc(mark: int) {
+	for l in floor_links[mark:floor_linked] {
+		if l.fog != 0 {
+			ot_insert(l.slot, l.fog + 8)
+			ot_insert(l.slot, l.fog)
+		}
+		ot_insert(l.slot, l.quad)
+	}
+	floor_linked = mark
+}
+
 @(private = "file")
 floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 	if !w.grown || runs <= 0 || !w.open && picture_shows_void(faded = true) || wide_sky_still() || floor_scene == FLOOR_ENDS_MAP {
@@ -1359,6 +1400,7 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 	half :: FLOOR_SPAN / 2
 	lens := floor_lens()
 	spilt := 0
+	d.floor = true
 	for gz in lo.y ..= hi.y {
 		for gx in lo.x ..= hi.x {
 			c := &floor_cells[gz][gx]
@@ -1790,7 +1832,13 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 	if world {
 		scene.world_quad_add(p, at)
 	}
-	ot_insert(d.ot + OT_FIRST + u32(depth) * 4, p)
+	later := d.floor && floor_linked < len(floor_links)
+	if later {
+		floor_links[floor_linked] = {slot = d.ot + OT_FIRST + u32(depth) * 4, quad = p}
+		floor_linked += 1
+	} else {
+		ot_insert(d.ot + OT_FIRST + u32(depth) * 4, p)
+	}
 	d.count += 1
 	d.packet += PACKET_SIZE
 	spend(0x801444f4 + l, 0x80144514 + l)
@@ -1837,11 +1885,15 @@ quad_draw :: proc(d: ^Quad_Draw, q: Quad_Code) -> Quad_End {
 	if world {
 		scene.world_quad_add(p + 8, at)
 	}
-	slot := d.ot + OT_FIRST - 4 + u32(depth) * 4
-	ot_insert(slot, p + 8)
 	cpu.w8(p + 3, 1)
 	cpu.w32(p + 4, 0xe1000200 | u32(d.fog & 3) << 5)
-	ot_insert(slot, p)
+	if later {
+		floor_links[floor_linked - 1].fog = p
+	} else {
+		slot := d.ot + OT_FIRST - 4 + u32(depth) * 4
+		ot_insert(slot, p + 8)
+		ot_insert(slot, p)
+	}
 	d.count += 1
 	d.packet += PACKET_SIZE
 	return .Tail
