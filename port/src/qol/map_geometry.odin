@@ -982,6 +982,13 @@ FLOOR_SPAN :: 64 // cells across the grid, centred on the window
 FLOOR_REACH :: 12
 @(private = "file")
 FLOOR_RESERVE :: 256 // packets left for what is drawn after the tiles
+// Once the frame's packets are spent (the crane's wide view takes all 1024
+// itself), the floor takes at most this many from the prim pool instead, and
+// leaves the pool this much for the sprites drawn after it.
+@(private = "file")
+FLOOR_SPILL :: 128
+@(private = "file")
+POOL_SPARE :: 0x3000
 @(private = "file")
 FLOOR_POLY_AREA :: 256 * 256 / 4 // the least a polygon covers to be a tile's floor
 @(private = "file")
@@ -1351,6 +1358,7 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 
 	half :: FLOOR_SPAN / 2
 	lens := floor_lens()
+	spilt := 0
 	for gz in lo.y ..= hi.y {
 		for gx in lo.x ..= hi.x {
 			c := &floor_cells[gz][gx]
@@ -1363,7 +1371,8 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 			if c.state != .Floor && !(c.turned && c.state == .Source) {
 				continue
 			}
-			if int(d.count) + FLOOR_RESERVE > int(d.budget) || floor_share.taken >= floor_share.most {
+			spill := int(d.count) + FLOOR_RESERVE > int(d.budget) || floor_share.taken >= floor_share.most
+			if spill && (spilt >= FLOOR_SPILL || !pool_room(PACKET_SIZE + POOL_SPARE)) {
 				return
 			}
 			x, z := u16(i16((w.x + gx - half) << 8 - 64)), u16(i16((w.z + gz - half) << 8 - 64))
@@ -1378,6 +1387,10 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 			if floor_hidden(d, lens) {
 				continue
 			}
+			if spill {
+				spilt += floor_spill(d)
+				continue
+			}
 			before := d.count
 			quad_draw(d, TILE_QUAD)
 			floor_share.taken += int(d.count - before)
@@ -1386,6 +1399,21 @@ floor_extend :: proc(d: ^Quad_Draw, w: Tile_Window, runs: i16) {
 			}
 		}
 	}
+}
+
+// quad_draw into a packet of the prim pool instead of one of the frame's tile
+// packets; the packets it took, 0 for a quad the screen tests drop.
+@(private = "file")
+floor_spill :: proc(d: ^Quad_Draw) -> int {
+	packet, count, budget := d.packet, d.count, d.budget
+	d.packet, d.count, d.budget = cpu.lw(SPRITE_PACKETS), 0, 1
+	quad_draw(d, TILE_QUAD)
+	taken := int(d.count)
+	if taken != 0 {
+		cpu.sw(SPRITE_PACKETS, d.packet)
+	}
+	d.packet, d.count, d.budget = packet, count, budget
+	return taken
 }
 
 // Corner colour word to 8-bit components.
