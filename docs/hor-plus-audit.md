@@ -89,7 +89,10 @@ without adding more). Of its sixteen, `0491.0` and `084a.0` were the sea's
 backdrop stopping at the console's columns
 ([#156](https://github.com/nadiv/bof4-recomp/issues/156)); the other fourteen
 are where the map ends or the game's own edge shading. A sky also draws only
-with the third-person camera and `detail` 2 or more. Caves,
+with the third-person camera and `detail` 2 or more. Four of the fourteen ended
+in a hard outline with no shading of the game's own (`0415.0`, `044f.0`,
+`0450.0`, `0823.1`); the wide picture now shades them off into the void
+([graphics notes](graphics.md), map edge fade). Caves,
 mines and rooms that are black islands are not defects and carry no tag. `04aa.0`'s `edge_cut` was not the floor: the water's tint
 ended with the console's columns, and is now continued as a still picture
 ([#153](https://github.com/nadiv/bof4-recomp/issues/153)).
