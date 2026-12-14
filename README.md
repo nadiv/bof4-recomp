@@ -179,6 +179,9 @@ and only those the moment takes, in place of a pad:
 Setting > Screen has the buttons' opacity, an FPS counter (top right) and
 "Classic pad", which brings the PS1 pad back everywhere.
 
+Android's Back asks before it quits, with the game and its sound held
+meanwhile. Setting > Quit quits at once.
+
 The picture fills the phone's screen by showing more of the scene to each
 side (`[window] widescreen`, on by default there), the backdrop of the camp
 menu and the memory card screens included. Title screens and movies keep
