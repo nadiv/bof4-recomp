@@ -24,6 +24,7 @@ import "core:strings"
 import cpu "ps:psx/cpu"
 import host "ps:psx/host"
 import render "ps:psx/render"
+import "ps:core"
 
 @(private = "file")
 LEGEND_PAGE_X :: 640
@@ -135,7 +136,7 @@ world_legend_init :: proc() -> bool {
 @(private = "file")
 world_sprite_draw :: proc() {
 	x, y := i32(i16(cpu.state.r[4])), i32(i16(cpu.state.r[5]))
-	if host.touch_ui && !config.window_classic_pad && x < BOX_RIGHT && y >= BOX_TOP {
+	if core.touch_ui && !config.window_classic_pad && x < BOX_RIGHT && y >= BOX_TOP {
 		return
 	}
 	world_sprite()

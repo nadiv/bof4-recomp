@@ -198,7 +198,7 @@ note_balloon :: proc(obj: u32) {
 // Only for a touch screen, as the tests call into the game.
 @(private = "file")
 testing :: proc() -> bool {
-	return host.touch_ui && !io.events_frozen
+	return core.touch_ui && !io.events_frozen
 }
 
 @(private = "file")

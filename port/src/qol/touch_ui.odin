@@ -246,14 +246,14 @@ command_draw :: proc() {
 touch_ui_takes_taps :: proc() -> bool {
 	#partial switch ui.shown {
 	case .Menu, .Name, .Title_Menu, .Slots, .Files, .Choice, .Battle, .Map:
-		return host.touch_ui && !config.window_classic_pad
+		return core.touch_ui && !config.window_classic_pad
 	}
 	return false
 }
 
 @(private)
 touch_ui_vblank :: proc() {
-	if !host.touch_ui {
+	if !core.touch_ui {
 		return
 	}
 	// The minimap goes to the screen's own corner, which the console's pad
