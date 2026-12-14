@@ -145,7 +145,7 @@ tap_walk_tick :: proc() {
 	if !has_control() {
 		return
 	}
-	if host.touch_ui {
+	if core.touch_ui {
 		if slot, hit := person_at(tap); hit {
 			walk_up_to(slot)
 			return
