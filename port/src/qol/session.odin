@@ -1,11 +1,11 @@
 // Leaving the game from inside it: the Setting screen's Title and Quit rows
 // (setting_menu.odin).
 //
-// Quit closes the program as the window's close button or an Android phone's
-// Back key does. Title starts it over, as a console's reset does. The game
-// runs on task stacks of its own and the port keeps state beside it, so
-// putting the machine back in place within this process would leave the two
-// out of step, where a new run cannot.
+// Quit closes the program as the window's close button does (an Android
+// phone's Back asks first: MainActivity). Title starts it over, as a
+// console's reset does. The game runs on task stacks of its own and the port
+// keeps state beside it, so putting the machine back in place within this
+// process would leave the two out of step, where a new run cannot.
 //
 // Either way the host shuts down first as on any quit (the audio closed, the
 // window gone), then session_quit, its quit hook, starts the new run: a

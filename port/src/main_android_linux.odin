@@ -24,6 +24,8 @@ import "base:runtime"
 import "core:sys/android"
 import sdl "vendor:sdl2"
 
+import "ps:core"
+
 DISC_SUB :: "disc"
 CUE :: "Breath of Fire IV.cue"
 // An app has no shell to set the port's settings (BOF4_TRACE and the rest)
@@ -54,6 +56,14 @@ SDL_main :: proc "c" (argc: c.int, argv: ^cstring) -> c.int {
 	return ok ? 0 : 1
 }
 
+// MainActivity.nativeBack: Android's Back, then the player's answer to its
+// question (core.Back), for the host's event loop. Java's thread.
+@(export, link_name = "Java_dev_bankor_bof4_MainActivity_nativeBack")
+native_back :: proc "c" (env, class: rawptr, code: i32) {
+	context = runtime.default_context()
+	core.back_push(core.Back(code))
+}
+
 // The game, on SDL's thread.
 //
 // Odin's context is thread-local, and it is empty on the thread SDL creates
@@ -76,6 +86,8 @@ android_start :: proc "contextless" () -> bool {
 		return false
 	}
 	env_file_load()
+	// From here Android's Back asks before it ends the game.
+	core.back_ready()
 	log_line("running the game")
 	if !game_run(DISC_SUB, CUE) {
 		log_line(fmt.tprintf("the game did not start: is the disc copied into %v?", dir))

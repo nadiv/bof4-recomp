@@ -15,8 +15,9 @@ COMMAND_RESTART :: 0x8001
 @(private = "file")
 RESTART_WAIT :: 5 * time.Second
 
-// Close the app as the Back key does: the activity finishes, SDL sends the
-// quit and the host shuts down.
+// Close the app: the activity finishes, SDL sends the quit and the host shuts
+// down. SDL calls the system's own Back for this, past MainActivity's
+// question.
 @(private)
 android_finish :: proc() {
 	sdl.AndroidBackButton()
