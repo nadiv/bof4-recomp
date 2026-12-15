@@ -107,7 +107,7 @@ public class MainActivity extends SDLActivity {
 		nativeBack(BACK_HOLD);
 		backDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
 			.setTitle("Quit the game?")
-			.setMessage("Play since your last save is lost.")
+			.setMessage("Anything you haven't saved will be lost.")
 			.setNegativeButton("Keep playing", (dialog, which) -> keepPlaying())
 			.setPositiveButton("Quit", (dialog, which) -> finish())
 			.setOnCancelListener(dialog -> keepPlaying())
